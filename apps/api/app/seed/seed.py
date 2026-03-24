@@ -3,27 +3,25 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from pathlib import Path
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models.base import Base
 from app.models.core import (
     Annotation,
     Assay,
     Dataset,
     Feature,
-    File,
-    Measurement,
     OntologyTerm,
-    Provenance,
     Sample,
     Study,
     Timepoint,
 )
 from app.models.jobs import Job, JobInput, JobLog, JobOutput, JobParam
-from app.models.ptm import Peptide, Protein, PtmMeasurement, PtmSite
+from app.models.ptm import Protein, PtmMeasurement, PtmSite
 from app.models.rnaseq import ExpressionMeasurement, GeneFeature, TranscriptFeature
 
 
@@ -36,7 +34,13 @@ def _id() -> str:
 # ---------------------------------------------------------------------------
 
 def seed_ptm(db: Session) -> None:
-    """2 studies, 3 proteins, 5+ PTM sites, 5 timepoints."""
+    """2 studies, 3 proteins, 5+ PTM sites, 5 timepoints.
+
+    Safe to re-run: skips if PTM proteins already exist.
+    """
+    if db.scalar(select(func.count()).select_from(Protein)) > 0:
+        print("  PTM data already present, skipping.")
+        return
 
     study1 = Study(id=_id(), name="EGFR Phosphorylation Dynamics", modality="ptm", organism="Homo sapiens",
                    description="Time-series phospho-proteomics of EGFR signalling in breast cancer cell lines.")
@@ -148,6 +152,13 @@ GENES = [
 
 
 def seed_rnaseq(db: Session) -> None:
+    """10 genes, RNA-seq expression measurements.
+
+    Safe to re-run: skips if gene features already exist.
+    """
+    if db.scalar(select(func.count()).select_from(GeneFeature)) > 0:
+        print("  RNA-seq data already present, skipping.")
+        return
     import random
     random.seed(7)
 
@@ -214,11 +225,17 @@ SEQ_C = ">seq_c\nMGSSHHHHHHSSGLVPRGSHMASMTGGQQMGRDPNSSTATNSATGGGAPAPSWPLSSSVPSQK
 
 
 def seed_jobs(db: Session) -> None:
-    import os
-    from pathlib import Path
+    """3 demo alignment jobs with mock output files.
 
-    storage_root = Path("storage_data")
-    storage_root.mkdir(exist_ok=True)
+    Safe to re-run: skips if jobs already exist.
+    Uses the configured storage root (settings.storage_local_root).
+    """
+    if db.scalar(select(func.count()).select_from(Job)) > 0:
+        print("  Jobs already present, skipping.")
+        return
+
+    storage_root = Path(settings.storage_local_root)
+    storage_root.mkdir(parents=True, exist_ok=True)
 
     job_defs = [
         ("global", SEQ_A, SEQ_B, {"gap_open": "10", "gap_extend": "0.5", "matrix": "BLOSUM62"}),

@@ -17,11 +17,9 @@ uv pip install -e ".[dev]"
 cp ../../infra/.env.example .env
 # Edit .env to match your Postgres credentials
 
-# Run database migrations (after Postgres is up)
-alembic upgrade head   # or: python -m app.seed.seed (creates tables + seeds data)
-
-# Seed demo data
-python -m app.seed.seed
+# Initialize database schema and seed demo data (after Postgres is up)
+python -m app.seed.seed    # creates tables based on models and loads demo data
+# (Schema is also defined in packages/db/schema.sql for reference)
 
 # Start the server
 uvicorn app.main:app --reload --port 8000

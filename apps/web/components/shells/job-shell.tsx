@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useCreateJob } from "@/hooks/use-jobs";
 
 export function JobSubmitForm() {
@@ -11,7 +10,7 @@ export function JobSubmitForm() {
   const [seqB, setSeqB] = useState("");
   const createJob = useCreateJob();
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
     createJob.mutate({ job_type: jobType, sequence_a: seqA, sequence_b: seqB });
   }

@@ -1,7 +1,7 @@
 """Proteins and PTM routes."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.session import get_db
@@ -25,10 +25,11 @@ def list_proteins(
         q = q.where(Protein.gene_name.ilike(f"%{gene_name}%"))
     if organism:
         q = q.where(Protein.organism.ilike(f"%{organism}%"))
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
     return Page(
         items=[ProteinRead.model_validate(p) for p in items],
-        meta=PageMeta(total=len(items), page=page, page_size=page_size),
+        meta=PageMeta(total=total, page=page, page_size=page_size),
     )
 
 

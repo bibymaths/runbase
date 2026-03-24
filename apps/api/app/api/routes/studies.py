@@ -25,11 +25,11 @@ def list_studies(
         q = q.where(Study.modality == modality)
     if organism:
         q = q.where(Study.organism.ilike(f"%{organism}%"))
-    total = db.scalar(select(func.count()).select_from(Study)) or 0
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
     return Page(
         items=[StudyRead.model_validate(s) for s in items],
-        meta=PageMeta(total=len(items), page=page, page_size=page_size),
+        meta=PageMeta(total=total, page=page, page_size=page_size),
     )
 
 
@@ -43,10 +43,11 @@ def list_datasets(
     q = select(Dataset)
     if study_id:
         q = q.where(Dataset.study_id == study_id)
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
     return Page(
         items=[DatasetRead.model_validate(d) for d in items],
-        meta=PageMeta(total=len(items), page=page, page_size=page_size),
+        meta=PageMeta(total=total, page=page, page_size=page_size),
     )
 
 
@@ -63,8 +64,9 @@ def list_samples(
         q = q.where(Sample.dataset_id == dataset_id)
     if condition:
         q = q.where(Sample.condition.ilike(f"%{condition}%"))
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
     return Page(
         items=[SampleRead.model_validate(s) for s in items],
-        meta=PageMeta(total=len(items), page=page, page_size=page_size),
+        meta=PageMeta(total=total, page=page, page_size=page_size),
     )

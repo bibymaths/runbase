@@ -1,7 +1,7 @@
 """Alignment job routes."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.session import get_db
@@ -25,10 +25,11 @@ def list_jobs(
         q = q.where(Job.job_type == job_type)
     if status:
         q = q.where(Job.status == status)
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.order_by(Job.created_at.desc()).offset((page - 1) * page_size).limit(page_size)).all()
     return Page(
         items=[JobRead.model_validate(j) for j in items],
-        meta=PageMeta(total=len(items), page=page, page_size=page_size),
+        meta=PageMeta(total=total, page=page, page_size=page_size),
     )
 
 

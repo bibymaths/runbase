@@ -31,7 +31,7 @@ The app will be at <http://localhost:3000>.
 
 ## Stack
 
-- Next.js 14 (App Router)
+- Next.js 15.2.9 (App Router)
 - TypeScript
 - Tailwind CSS
 - TanStack Query (data fetching)

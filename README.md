@@ -7,7 +7,7 @@ A modular scientific data platform for PTM time-series studies, RNA-seq analysis
 ```
 apps/
   api/        — FastAPI backend (Python 3.12)
-  web/        — Next.js 14 frontend (TypeScript)
+  web/        — Next.js 15.2.9 frontend (TypeScript)
 
 packages/
   db/         — SQL schema + migration notes

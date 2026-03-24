@@ -27,7 +27,7 @@ Local filesystem  (→ S3/MinIO in production)
 
 ## Frontend
 
-- **Next.js 14** App Router — file-based routing
+- **Next.js 15.2.9** App Router — file-based routing
 - **TanStack Query** — server state and caching
 - **TanStack Table** — data grid with sort, filter, pagination
 - **Tailwind CSS** — utility-first styling

@@ -75,6 +75,7 @@ export interface JobLog {
 export interface JobOutput {
   id: string;
   filename: string;
+  storage_path: string | null;
   content_type: string | null;
   size_bytes: number | null;
   created_at: string;

@@ -1,14 +1,15 @@
 """Features and measurements routes."""
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from pydantic import BaseModel
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.core import Feature, Measurement
 from app.schemas.common import Page, PageMeta
-from pydantic import BaseModel
-from datetime import datetime
 
 router = APIRouter(tags=["data"])
 
@@ -45,10 +46,11 @@ def list_features(
     q = select(Feature)
     if feature_type:
         q = q.where(Feature.feature_type == feature_type)
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
     return Page(
         items=[FeatureRead.model_validate(f) for f in items],
-        meta=PageMeta(total=len(items), page=page, page_size=page_size),
+        meta=PageMeta(total=total, page=page, page_size=page_size),
     )
 
 
@@ -65,8 +67,9 @@ def list_measurements(
         q = q.where(Measurement.assay_id == assay_id)
     if feature_id:
         q = q.where(Measurement.feature_id == feature_id)
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
     return Page(
         items=[MeasurementRead.model_validate(m) for m in items],
-        meta=PageMeta(total=len(items), page=page, page_size=page_size),
+        meta=PageMeta(total=total, page=page, page_size=page_size),
     )

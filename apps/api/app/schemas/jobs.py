@@ -33,6 +33,7 @@ class JobLogRead(BaseModel):
 class JobOutputRead(BaseModel):
     id: str
     filename: str
+    storage_path: str | None
     content_type: str | None
     size_bytes: int | None
     created_at: datetime
