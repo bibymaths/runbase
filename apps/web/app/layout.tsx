@@ -8,25 +8,40 @@ export const metadata: Metadata = {
   description: "Modular scientific data platform for PTM, RNA-seq, and sequence alignment.",
 };
 
+const NAV_LINKS = [
+  { href: "/studies", label: "Studies" },
+  { href: "/proteins", label: "Proteins" },
+  { href: "/jobs", label: "Jobs" },
+  { href: "/explore", label: "Explore" },
+];
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-gray-50 text-gray-900">
+      <body className="min-h-screen bg-white text-gray-900">
         <Providers>
-          <nav className="border-b border-gray-200 bg-white">
-            <div className="mx-auto max-w-7xl px-6 py-4 flex items-center gap-8">
-              <Link href="/" className="text-sm font-semibold tracking-tight text-gray-900">
+          <header className="sticky top-0 z-10 border-b border-gray-100 bg-white/95 backdrop-blur-sm">
+            <div className="mx-auto max-w-7xl px-8 h-14 flex items-center gap-10">
+              <Link
+                href="/"
+                className="text-sm font-semibold tracking-tight text-gray-900 shrink-0"
+              >
                 BioPlat
               </Link>
-              <div className="flex items-center gap-6 text-sm text-gray-500">
-                <Link href="/studies" className="hover:text-gray-900 transition-colors">Studies</Link>
-                <Link href="/proteins" className="hover:text-gray-900 transition-colors">Proteins</Link>
-                <Link href="/jobs" className="hover:text-gray-900 transition-colors">Jobs</Link>
-                <Link href="/explore" className="hover:text-gray-900 transition-colors">Explore</Link>
-              </div>
+              <nav className="flex items-center gap-1">
+                {NAV_LINKS.map(({ href, label }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="px-3 py-1.5 rounded-md text-sm text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </nav>
             </div>
-          </nav>
-          <main className="mx-auto max-w-7xl px-6 py-10">{children}</main>
+          </header>
+          <main className="mx-auto max-w-7xl px-8 py-12">{children}</main>
         </Providers>
       </body>
     </html>
