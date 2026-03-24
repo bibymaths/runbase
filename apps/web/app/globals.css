@@ -8,7 +8,26 @@
     --foreground: 222.2 84% 4.9%;
   }
 
+  html {
+    font-size: 93.75%; /* ≈15px based on 16px default; respects user browser font-size preferences */
+  }
+
   body {
     @apply bg-white text-gray-900 antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Subtle scrollbar for code/log blocks */
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    @apply bg-gray-600 rounded-full;
   }
 }

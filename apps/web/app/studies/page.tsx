@@ -54,13 +54,13 @@ export default function StudiesPage() {
   }
 
   return (
-    <div className="flex gap-10">
+    <div className="flex gap-12">
       {/* Filter sidebar */}
-      <aside className="w-44 shrink-0 space-y-6 pt-1">
+      <aside className="w-40 shrink-0 pt-0.5 space-y-7">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
+          <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-3">
             Modality
-          </h3>
+          </p>
           <div className="space-y-0.5">
             <FilterButton active={!modality} onClick={() => handleModality(undefined)}>
               All
@@ -73,9 +73,9 @@ export default function StudiesPage() {
           </div>
         </div>
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
+          <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-3">
             Organism
-          </h3>
+          </p>
           <Input
             placeholder="Filter…"
             value={organism}
@@ -88,12 +88,12 @@ export default function StudiesPage() {
       {/* Main content */}
       <div className="flex-1 min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Studies</h1>
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-gray-400">
           Browse all registered studies across modalities.
         </p>
-        <div className="mt-6">
-          {isLoading && <p className="text-sm text-gray-400">Loading…</p>}
-          {error && <p className="text-sm text-red-500">Error loading studies.</p>}
+        <div className="mt-8">
+          {isLoading && <p className="text-sm text-gray-300">Loading…</p>}
+          {error && <p className="text-sm text-red-400">Error loading studies.</p>}
           {data && (
             <>
               <DataTable

@@ -13,6 +13,13 @@ import { FilterButton } from "@/components/ui/filter-button";
 const JOB_TYPES = ["global", "local", "lcs"];
 const JOB_STATUSES = ["pending", "running", "completed", "failed"];
 
+const STATUS_COLORS: Record<string, string> = {
+  completed: "text-emerald-600",
+  failed: "text-red-400",
+  running: "text-blue-500",
+  pending: "text-gray-400",
+};
+
 const columns: ColumnDef<Job>[] = [
   {
     accessorKey: "id",
@@ -32,13 +39,11 @@ const columns: ColumnDef<Job>[] = [
     header: "Status",
     cell: ({ getValue }) => {
       const status = getValue() as string;
-      const color =
-        status === "completed"
-          ? "text-green-600"
-          : status === "failed"
-          ? "text-red-500"
-          : "text-yellow-600";
-      return <span className={`text-xs font-medium ${color}`}>{status}</span>;
+      return (
+        <span className={`text-xs font-medium ${STATUS_COLORS[status] ?? "text-gray-500"}`}>
+          {status}
+        </span>
+      );
     },
   },
   {
@@ -70,13 +75,13 @@ export default function JobsPage() {
   }
 
   return (
-    <div className="flex gap-10">
+    <div className="flex gap-12">
       {/* Filter sidebar */}
-      <aside className="w-44 shrink-0 space-y-6 pt-1">
+      <aside className="w-40 shrink-0 pt-0.5 space-y-7">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
+          <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-3">
             Type
-          </h3>
+          </p>
           <div className="space-y-0.5">
             <FilterButton active={!jobType} onClick={() => handleJobType(undefined)}>
               All
@@ -89,9 +94,9 @@ export default function JobsPage() {
           </div>
         </div>
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
+          <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-3">
             Status
-          </h3>
+          </p>
           <div className="space-y-0.5">
             <FilterButton active={!status} onClick={() => handleStatus(undefined)}>
               All
@@ -108,18 +113,20 @@ export default function JobsPage() {
       {/* Main content */}
       <div className="flex-1 min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Alignment Jobs</h1>
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-gray-400">
           Submit sequences for global, local, or LCS alignment.
         </p>
 
-        <div className="mt-8">
+        <div className="mt-10">
           <JobSubmitForm />
         </div>
 
-        <div className="mt-10">
-          <h2 className="text-base font-medium text-gray-700 mb-4">Recent Jobs</h2>
-          {isLoading && <p className="text-sm text-gray-400">Loading…</p>}
-          {error && <p className="text-sm text-red-500">Error loading jobs.</p>}
+        <div className="mt-12">
+          <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-5">
+            Recent Jobs
+          </p>
+          {isLoading && <p className="text-sm text-gray-300">Loading…</p>}
+          {error && <p className="text-sm text-red-400">Error loading jobs.</p>}
           {data && (
             <>
               <DataTable columns={columns} data={data.items} />

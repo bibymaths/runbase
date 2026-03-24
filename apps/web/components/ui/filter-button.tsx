@@ -13,8 +13,8 @@ export function FilterButton({ active, onClick, children }: FilterButtonProps) {
       onClick={onClick}
       className={`block w-full text-left rounded px-2 py-1.5 text-sm transition-colors ${
         active
-          ? "bg-accent-50 text-accent-700 font-medium"
-          : "text-gray-600 hover:bg-gray-100"
+          ? "text-accent-600 font-medium bg-accent-50/70"
+          : "text-gray-500 hover:text-gray-900 hover:bg-gray-50"
       }`}
     >
       {children}

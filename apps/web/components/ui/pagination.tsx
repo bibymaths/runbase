@@ -13,13 +13,13 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
   const displayPage = Math.min(Math.max(page, 1), totalPages);
 
   return (
-    <div className="flex items-center justify-between mt-4 text-sm text-gray-500">
+    <div className="flex items-center justify-between mt-5 text-xs text-gray-400">
       <span>
-        {total} result{total !== 1 ? "s" : ""}
+        {total.toLocaleString()} result{total !== 1 ? "s" : ""}
       </span>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         <Button
-          variant="secondary"
+          variant="ghost"
           size="sm"
           onClick={() => onPageChange(page - 1)}
           disabled={page <= 1}
@@ -27,11 +27,11 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </Button>
-        <span className="px-2 tabular-nums">
+        <span className="px-3 tabular-nums text-gray-500">
           {displayPage} / {totalPages}
         </span>
         <Button
-          variant="secondary"
+          variant="ghost"
           size="sm"
           onClick={() => onPageChange(page + 1)}
           disabled={page >= totalPages}

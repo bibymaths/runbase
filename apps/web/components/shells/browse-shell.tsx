@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { FilterButton } from "@/components/ui/filter-button";
 import { apiFetch } from "@/lib/api";
 import type { SearchResponse } from "@/types";
 
@@ -53,49 +54,32 @@ export function BrowseShell({ title, description }: BrowseShellProps) {
   }
 
   return (
-    <div className="flex gap-10">
+    <div className="flex gap-12">
       {/* Filter sidebar */}
-      <aside className="w-44 shrink-0 space-y-6 pt-1">
-        <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
-            Entity
-          </h3>
-          <div className="space-y-0.5">
-            <button
-              type="button"
-              onClick={() => selectType(undefined)}
-              className={`block w-full text-left rounded px-2 py-1.5 text-sm transition-colors ${
-                !activeType
-                  ? "bg-accent-50 text-accent-700 font-medium"
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
+      <aside className="w-40 shrink-0 pt-0.5">
+        <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-3">Entity</p>
+        <div className="space-y-0.5">
+          <FilterButton active={!activeType} onClick={() => selectType(undefined)}>
+            All
+          </FilterButton>
+          {ENTITY_TYPES.map((type) => (
+            <FilterButton
+              key={type}
+              active={activeType === type}
+              onClick={() => selectType(type)}
             >
-              All
-            </button>
-            {ENTITY_TYPES.map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => selectType(type)}
-                className={`block w-full text-left rounded px-2 py-1.5 text-sm transition-colors ${
-                  activeType === type
-                    ? "bg-accent-50 text-accent-700 font-medium"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                {ENTITY_TYPE_LABELS[type] ?? type}
-              </button>
-            ))}
-          </div>
+              {ENTITY_TYPE_LABELS[type] ?? type}
+            </FilterButton>
+          ))}
         </div>
       </aside>
 
       {/* Main area */}
       <div className="flex-1 min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{title}</h1>
-        <p className="mt-2 text-sm text-gray-500">{description}</p>
+        <p className="mt-2 text-sm text-gray-400">{description}</p>
 
-        <div className="mt-6 flex gap-2">
+        <div className="mt-7 flex gap-2">
           <Input
             placeholder="Search by name, gene, type…"
             value={query}
@@ -108,17 +92,17 @@ export function BrowseShell({ title, description }: BrowseShellProps) {
         </div>
 
         {results && (
-          <div className="mt-6">
+          <div className="mt-7">
             {results.items.length === 0 ? (
-              <p className="text-sm text-gray-400">No results found.</p>
+              <p className="text-sm text-gray-300">No results found.</p>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-gray-50 border border-gray-100 rounded-md overflow-hidden">
                 {results.items.map((item) => {
                   const href = item.url ?? entityDetailPath(item.entity_type, item.id);
                   return (
                     <div
                       key={item.id}
-                      className="rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm"
+                      className="px-5 py-4 hover:bg-gray-50/60 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-4">
                         <div className="min-w-0">
@@ -133,10 +117,10 @@ export function BrowseShell({ title, description }: BrowseShellProps) {
                             <span className="text-sm font-medium text-gray-900">{item.title}</span>
                           )}
                           {item.subtitle && (
-                            <p className="mt-0.5 text-xs text-gray-500 truncate">{item.subtitle}</p>
+                            <p className="mt-0.5 text-xs text-gray-400 truncate">{item.subtitle}</p>
                           )}
                         </div>
-                        <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 capitalize">
+                        <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-400 capitalize">
                           {item.entity_type}
                         </span>
                       </div>
@@ -145,7 +129,7 @@ export function BrowseShell({ title, description }: BrowseShellProps) {
                 })}
               </div>
             )}
-            <p className="mt-3 text-xs text-gray-400">
+            <p className="mt-4 text-xs text-gray-400">
               {results.total} result{results.total !== 1 ? "s" : ""}
             </p>
           </div>

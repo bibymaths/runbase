@@ -26,39 +26,43 @@ export function RecordShell({ title, subtitle, facts, tabs }: RecordShellProps) 
   return (
     <div>
       {/* Header */}
-      <div className="border-b border-gray-200 pb-6">
+      <div className="pb-8 border-b border-gray-100">
         <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
+        {subtitle && <p className="mt-1.5 text-sm text-gray-400">{subtitle}</p>}
 
-        <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3">
-          {facts.map(({ label, value }) => (
-            <div key={label}>
-              <dt className="text-xs font-medium uppercase tracking-wide text-gray-400">{label}</dt>
-              <dd className="mt-0.5 text-sm text-gray-900">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        {facts.length > 0 && (
+          <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-5">
+            {facts.map(({ label, value }) => (
+              <div key={label} className="min-w-[7rem]">
+                <dt className="text-xs font-medium text-gray-400 uppercase tracking-wide">{label}</dt>
+                <dd className="mt-1 text-sm text-gray-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
 
       {/* Tabs */}
-      <div className="mt-6">
-        <div className="flex gap-4 border-b border-gray-200">
-          {tabs.map((tab, i) => (
-            <button
-              key={tab.label}
-              onClick={() => setActiveTab(i)}
-              className={`pb-3 text-sm font-medium transition-colors ${
-                activeTab === i
-                  ? "border-b-2 border-accent-600 text-accent-600"
-                  : "text-gray-500 hover:text-gray-900"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {tabs.length > 0 && (
+        <div className="mt-8">
+          <div className="flex gap-6 border-b border-gray-100">
+            {tabs.map((tab, i) => (
+              <button
+                key={tab.label}
+                onClick={() => setActiveTab(i)}
+                className={`pb-3 text-sm transition-colors ${
+                  activeTab === i
+                    ? "border-b-2 border-gray-900 text-gray-900 font-medium"
+                    : "text-gray-400 hover:text-gray-700"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-7">{tabs[activeTab]?.content}</div>
         </div>
-        <div className="mt-6">{tabs[activeTab]?.content}</div>
-      </div>
+      )}
     </div>
   );
 }
