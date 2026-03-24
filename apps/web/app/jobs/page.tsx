@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useJobs } from "@/hooks/use-jobs";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -11,12 +12,12 @@ const columns: ColumnDef<Job>[] = [
     accessorKey: "id",
     header: "Job ID",
     cell: ({ row, getValue }) => (
-      <a
+      <Link
         href={`/jobs/${row.original.id}`}
         className="font-mono text-xs text-accent-600 hover:underline"
       >
         {(getValue() as string).slice(0, 8)}…
-      </a>
+      </Link>
     ),
   },
   { accessorKey: "job_type", header: "Type" },

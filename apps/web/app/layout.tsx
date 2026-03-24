@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -14,14 +15,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <nav className="border-b border-gray-200 bg-white">
             <div className="mx-auto max-w-7xl px-6 py-4 flex items-center gap-8">
-              <a href="/" className="text-sm font-semibold tracking-tight text-gray-900">
+              <Link href="/" className="text-sm font-semibold tracking-tight text-gray-900">
                 BioPlat
-              </a>
+              </Link>
               <div className="flex items-center gap-6 text-sm text-gray-500">
-                <a href="/studies" className="hover:text-gray-900 transition-colors">Studies</a>
-                <a href="/proteins" className="hover:text-gray-900 transition-colors">Proteins</a>
-                <a href="/jobs" className="hover:text-gray-900 transition-colors">Jobs</a>
-                <a href="/explore" className="hover:text-gray-900 transition-colors">Explore</a>
+                <Link href="/studies" className="hover:text-gray-900 transition-colors">Studies</Link>
+                <Link href="/proteins" className="hover:text-gray-900 transition-colors">Proteins</Link>
+                <Link href="/jobs" className="hover:text-gray-900 transition-colors">Jobs</Link>
+                <Link href="/explore" className="hover:text-gray-900 transition-colors">Explore</Link>
               </div>
             </div>
           </nav>

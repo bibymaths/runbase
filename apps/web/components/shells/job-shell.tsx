@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { useCreateJob } from "@/hooks/use-jobs";
@@ -70,7 +71,7 @@ export function JobSubmitForm() {
         </Button>
         {createJob.isSuccess && (
           <span className="text-xs text-green-600">
-            Job submitted — <a href={`/jobs/${createJob.data?.id}`} className="underline">view</a>
+            Job submitted — <Link href={`/jobs/${createJob.data?.id}`} className="underline">view</Link>
           </span>
         )}
         {createJob.isError && (
