@@ -14,9 +14,15 @@ from app.db.session import get_db
 from app.main import app
 from app.models.base import Base
 
+
 # SQLite does not have JSONB; map it to TEXT for tests.
 # This only affects test-time DDL rendering for the SQLite dialect.
-SQLiteTypeCompiler.visit_JSONB = lambda self, type_, **kw: "TEXT"  # type: ignore[attr-defined]
+def _sqlite_visit_JSONB(self, type_, **kw: object) -> str:
+    """Render JSONB as TEXT for the SQLite dialect during tests."""
+    return "TEXT"
+
+
+SQLiteTypeCompiler.visit_JSONB = _sqlite_visit_JSONB  # type: ignore[attr-defined]
 
 # StaticPool ensures all sessions share the same in-memory connection so that
 # tables created by create_all() are visible to every subsequent query.
