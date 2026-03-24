@@ -93,7 +93,8 @@ class TestSeedPtm:
     def test_creates_datasets_and_samples(self, db_session):
         seed_ptm(db_session)
         assert db_session.scalar(select(func.count()).select_from(Dataset)) == 2
-        assert db_session.scalar(select(func.count()).select_from(Sample)) == 5
+        # 2 ds1 samples (ctrl + EGF) + 2 ds2 samples (normoxia + hypoxia)
+        assert db_session.scalar(select(func.count()).select_from(Sample)) == 4
 
     def test_creates_assays(self, db_session):
         seed_ptm(db_session)
@@ -132,8 +133,38 @@ class TestSeedPtm:
             .order_by(Timepoint.value)
         ).all()
         values = [m.PtmMeasurement.value for m in measurements]
-        # Overall the last value should be larger than the first
-        assert values[-1] > values[0]
+        # All timepoints must be strictly increasing (monotonic guarantee from fixed base)
+        assert all(values[i] < values[i + 1] for i in range(len(values) - 1))
+
+    def test_egf_assay_condition_consistent(self, db_session):
+        """EGF measurements must be linked to an assay whose sample has condition='EGF'."""
+        seed_ptm(db_session)
+        egf_measurements = db_session.execute(
+            select(PtmMeasurement, Assay, Sample)
+            .join(Assay, PtmMeasurement.assay_id == Assay.id)
+            .join(Sample, Assay.sample_id == Sample.id)
+            .where(PtmMeasurement.condition == "EGF")
+        ).all()
+        assert len(egf_measurements) > 0
+        for row in egf_measurements:
+            assert row.Sample.condition == "EGF", (
+                f"EGF measurement linked to sample with condition={row.Sample.condition!r}"
+            )
+
+    def test_control_assay_condition_consistent(self, db_session):
+        """Control measurements must be linked to an assay whose sample has condition='control'."""
+        seed_ptm(db_session)
+        ctrl_measurements = db_session.execute(
+            select(PtmMeasurement, Assay, Sample)
+            .join(Assay, PtmMeasurement.assay_id == Assay.id)
+            .join(Sample, Assay.sample_id == Sample.id)
+            .where(PtmMeasurement.condition == "control")
+        ).all()
+        assert len(ctrl_measurements) > 0
+        for row in ctrl_measurements:
+            assert row.Sample.condition == "control", (
+                f"Control measurement linked to sample with condition={row.Sample.condition!r}"
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -182,6 +213,16 @@ class TestSeedRnaseq:
             select(func.count()).select_from(Study).where(Study.modality == "rnaseq")
         )
         assert count == 1
+
+    def test_log2_cpm_is_correct(self, db_session):
+        """log2_cpm should equal log2(CPM + 1) using a 20 M-read library size."""
+        import math
+        seed_rnaseq(db_session)
+        meas = db_session.execute(select(ExpressionMeasurement)).scalars().first()
+        assert meas is not None
+        library_size = 20_000_000
+        expected = round(math.log2(meas.raw_count / library_size * 1e6 + 1), 4)
+        assert meas.log2_cpm == expected
 
     def test_idempotent(self, db_session):
         seed_rnaseq(db_session)

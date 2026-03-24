@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import random
 import uuid
 from pathlib import Path
@@ -63,35 +64,40 @@ def seed_ptm(db: Session) -> None:
     db.add_all([ds1, ds2])
     db.flush()
 
-    samples = [
-        Sample(
-            id=_id(), dataset_id=ds1.id, name="MCF7_t0",
-            condition="control", disease="Breast adenocarcinoma",
-        ),
-        Sample(
-            id=_id(), dataset_id=ds1.id, name="MCF7_t30",
-            condition="EGF 30min", disease="Breast adenocarcinoma",
-        ),
-        Sample(
-            id=_id(), dataset_id=ds1.id, name="MCF7_t120",
-            condition="EGF 120min", disease="Breast adenocarcinoma",
-        ),
-        Sample(
-            id=_id(), dataset_id=ds2.id, name="HeLa_normoxia",
-            condition="normoxia", disease="Cervical cancer",
-        ),
-        Sample(
-            id=_id(), dataset_id=ds2.id, name="HeLa_hypoxia",
-            condition="hypoxia", disease="Cervical cancer",
-        ),
-    ]
+    # Samples: one dedicated "control" sample and one "EGF" sample per experiment,
+    # plus the HeLa hypoxia pair from study2.
+    sample_ctrl = Sample(
+        id=_id(), dataset_id=ds1.id, name="MCF7_ctrl",
+        condition="control", disease="Breast adenocarcinoma",
+    )
+    sample_egf = Sample(
+        id=_id(), dataset_id=ds1.id, name="MCF7_EGF",
+        condition="EGF", disease="Breast adenocarcinoma",
+    )
+    sample_hela_norm = Sample(
+        id=_id(), dataset_id=ds2.id, name="HeLa_normoxia",
+        condition="normoxia", disease="Cervical cancer",
+    )
+    sample_hela_hyp = Sample(
+        id=_id(), dataset_id=ds2.id, name="HeLa_hypoxia",
+        condition="hypoxia", disease="Cervical cancer",
+    )
+    samples = [sample_ctrl, sample_egf, sample_hela_norm, sample_hela_hyp]
     db.add_all(samples)
     db.flush()
 
-    assay1 = Assay(id=_id(), sample_id=samples[0].id, assay_type="ms", platform="Orbitrap Fusion")
-    assay2 = Assay(id=_id(), sample_id=samples[1].id, assay_type="ms", platform="Orbitrap Fusion")
-    assay3 = Assay(id=_id(), sample_id=samples[3].id, assay_type="ms", platform="Q Exactive")
-    db.add_all([assay1, assay2, assay3])
+    # One assay per condition so PtmMeasurement.assay_id always points to an assay
+    # whose sample.condition matches PtmMeasurement.condition.
+    assay_ctrl = Assay(
+        id=_id(), sample_id=sample_ctrl.id, assay_type="ms", platform="Orbitrap Fusion",
+    )
+    assay_egf = Assay(
+        id=_id(), sample_id=sample_egf.id, assay_type="ms", platform="Orbitrap Fusion",
+    )
+    assay_hela = Assay(
+        id=_id(), sample_id=sample_hela_norm.id, assay_type="ms", platform="Q Exactive",
+    )
+    db.add_all([assay_ctrl, assay_egf, assay_hela])
     db.flush()
 
     timepoints = [
@@ -150,28 +156,33 @@ def seed_ptm(db: Session) -> None:
     db.add_all(sites)
     db.flush()
 
-    # PTM measurements: EGF-stimulated (assay1) and control (assay2) across all timepoints.
-    # EGF condition shows progressive phosphorylation increase; control remains near-baseline.
+    # PTM measurements: EGF-stimulated and control across all timepoints.
+    # EGF assay (sample_egf) → condition="EGF", rising trend per site.
+    # Control assay (assay_ctrl) → condition="control", near-baseline.
+    # Per-site base is sampled once so the time-series is monotonically increasing.
     rng = random.Random(42)
     for site in sites:
+        # Sample the baseline amplitude once per site so all timepoints share a
+        # coherent scale and the rising multiplier produces a monotonic series.
+        egf_base = rng.uniform(0.5, 1.5)
+        ctrl_base = rng.uniform(0.8, 1.2)
         for i, tp in enumerate(timepoints):
-            # EGF condition — rising signal over time
-            egf_base = rng.uniform(0.5, 1.5)
-            egf_val = egf_base * (1.0 + 0.35 * i)
+            # EGF condition — deterministic monotonic rise: base × (1 + 0.35 × timepoint_index)
+            egf_val = round(egf_base * (1.0 + 0.35 * i), 4)
             db.add(PtmMeasurement(
-                id=_id(), ptm_site_id=site.id, assay_id=assay1.id,
+                id=_id(), ptm_site_id=site.id, assay_id=assay_egf.id,
                 timepoint_id=tp.id, condition="EGF",
-                value=round(egf_val, 4),
+                value=egf_val,
                 log2_ratio=round(egf_val - 1.0, 4),
                 p_value=round(rng.uniform(0.001, 0.05), 4),
             ))
-            # Control condition — near-baseline fluctuation (assay2)
-            ctrl_base = rng.uniform(0.8, 1.2)
+            # Control condition — near-baseline noise, no trend
+            ctrl_val = round(ctrl_base * rng.uniform(0.9, 1.1), 4)
             db.add(PtmMeasurement(
-                id=_id(), ptm_site_id=site.id, assay_id=assay2.id,
+                id=_id(), ptm_site_id=site.id, assay_id=assay_ctrl.id,
                 timepoint_id=tp.id, condition="control",
-                value=round(ctrl_base, 4),
-                log2_ratio=round(ctrl_base - 1.0, 4),
+                value=ctrl_val,
+                log2_ratio=round(ctrl_val - 1.0, 4),
                 p_value=round(rng.uniform(0.1, 0.5), 4),
             ))
 
@@ -278,12 +289,17 @@ def seed_rnaseq(db: Session) -> None:
             base_count = rng.randint(500, 8000)
             fold = 1.4 if (is_hyp and gene_name in hypoxia_up) else 1.0
             tpm_val = round(base_count / 10.0 * fold, 2)
+            # log2_cpm = log2(CPM + 1) where CPM = raw_count / library_size * 1e6.
+            # A representative library size of 20 million reads is used for demo data.
+            library_size = 20_000_000
+            cpm = base_count / library_size * 1e6
+            log2_cpm_val = round(math.log2(cpm + 1), 4)
             db.add(ExpressionMeasurement(
                 id=_id(), gene_id=gf.id, assay_id=assay.id,
                 raw_count=base_count,
                 tpm=tpm_val,
                 fpkm=round(tpm_val * 0.9, 2),
-                log2_cpm=round(tpm_val / 1000.0 + 1.0, 4),
+                log2_cpm=log2_cpm_val,
             ))
 
     db.commit()
