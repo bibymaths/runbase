@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
@@ -75,10 +76,10 @@ class PtmMeasurement(Base):
         ForeignKey("ptm_sites.id", ondelete="CASCADE"), nullable=False
     )
     assay_id: Mapped[str] = mapped_column(
-        ForeignKey("assays.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=False), ForeignKey("assays.id", ondelete="CASCADE"), nullable=False
     )
     timepoint_id: Mapped[str | None] = mapped_column(
-        ForeignKey("timepoints.id", ondelete="SET NULL")
+        UUID(as_uuid=False), ForeignKey("timepoints.id", ondelete="SET NULL")
     )
     condition: Mapped[str | None] = mapped_column(String(200))
     value: Mapped[float | None] = mapped_column(Float)

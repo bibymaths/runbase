@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
@@ -17,7 +18,9 @@ class GeneFeature(Base):
     __tablename__ = "gene_features"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    feature_id: Mapped[str | None] = mapped_column(ForeignKey("features.id", ondelete="SET NULL"))
+    feature_id: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("features.id", ondelete="SET NULL")
+    )
     ensembl_id: Mapped[str | None] = mapped_column(String(50), unique=True)
     gene_name: Mapped[str] = mapped_column(String(100), nullable=False)
     chromosome: Mapped[str | None] = mapped_column(String(50))
@@ -58,10 +61,10 @@ class ExpressionMeasurement(Base):
         ForeignKey("gene_features.id", ondelete="CASCADE"), nullable=False
     )
     assay_id: Mapped[str] = mapped_column(
-        ForeignKey("assays.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=False), ForeignKey("assays.id", ondelete="CASCADE"), nullable=False
     )
     timepoint_id: Mapped[str | None] = mapped_column(
-        ForeignKey("timepoints.id", ondelete="SET NULL")
+        UUID(as_uuid=False), ForeignKey("timepoints.id", ondelete="SET NULL")
     )
     raw_count: Mapped[int | None] = mapped_column(Integer)
     tpm: Mapped[float | None] = mapped_column(Float)

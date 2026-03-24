@@ -38,7 +38,7 @@ class Dataset(Base):
 
     id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=_uuid)
     study_id: Mapped[str] = mapped_column(
-        ForeignKey("studies.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=False), ForeignKey("studies.id", ondelete="CASCADE"), nullable=False
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
@@ -56,7 +56,7 @@ class Sample(Base):
 
     id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=_uuid)
     dataset_id: Mapped[str] = mapped_column(
-        ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=False), ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     condition: Mapped[str | None] = mapped_column(String(100))
@@ -76,7 +76,7 @@ class Assay(Base):
 
     id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=_uuid)
     sample_id: Mapped[str] = mapped_column(
-        ForeignKey("samples.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=False), ForeignKey("samples.id", ondelete="CASCADE"), nullable=False
     )
     assay_type: Mapped[str] = mapped_column(String(100), nullable=False)  # ms, rnaseq, wes …
     platform: Mapped[str | None] = mapped_column(String(200))
@@ -122,13 +122,13 @@ class Measurement(Base):
 
     id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=_uuid)
     assay_id: Mapped[str] = mapped_column(
-        ForeignKey("assays.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=False), ForeignKey("assays.id", ondelete="CASCADE"), nullable=False
     )
     feature_id: Mapped[str] = mapped_column(
-        ForeignKey("features.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=False), ForeignKey("features.id", ondelete="CASCADE"), nullable=False
     )
     timepoint_id: Mapped[str | None] = mapped_column(
-        ForeignKey("timepoints.id", ondelete="SET NULL")
+        UUID(as_uuid=False), ForeignKey("timepoints.id", ondelete="SET NULL")
     )
     value: Mapped[float | None] = mapped_column(Float)
     unit: Mapped[str | None] = mapped_column(String(50))
@@ -145,7 +145,9 @@ class File(Base):
     __tablename__ = "files"
 
     id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"))
+    dataset_id: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("datasets.id", ondelete="SET NULL")
+    )
     filename: Mapped[str] = mapped_column(String(500), nullable=False)
     storage_path: Mapped[str] = mapped_column(String(1000), nullable=False)
     content_type: Mapped[str | None] = mapped_column(String(200))
@@ -175,13 +177,15 @@ class Annotation(Base):
     __tablename__ = "annotations"
 
     id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    study_id: Mapped[str | None] = mapped_column(ForeignKey("studies.id", ondelete="CASCADE"))
+    study_id: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("studies.id", ondelete="CASCADE")
+    )
     entity_type: Mapped[str] = mapped_column(String(100), nullable=False)
     entity_id: Mapped[str] = mapped_column(String(36), nullable=False)
     key: Mapped[str] = mapped_column(String(200), nullable=False)
     value: Mapped[str] = mapped_column(Text, nullable=False)
     ontology_term_id: Mapped[str | None] = mapped_column(
-        ForeignKey("ontology_terms.id", ondelete="SET NULL")
+        UUID(as_uuid=False), ForeignKey("ontology_terms.id", ondelete="SET NULL")
     )
 
     study: Mapped["Study | None"] = relationship("Study", back_populates="annotations")
