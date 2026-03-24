@@ -117,7 +117,7 @@ CREATE INDEX idx_files_dataset_id ON files (dataset_id);
 CREATE TABLE provenance (
     id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     entity_type VARCHAR(100) NOT NULL,
-    entity_id   UUID NOT NULL,
+    entity_id   VARCHAR(36) NOT NULL,
     action      VARCHAR(100) NOT NULL,
     actor       VARCHAR(200),
     detail      JSONB,
@@ -143,7 +143,7 @@ CREATE TABLE annotations (
     id               UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     study_id         UUID REFERENCES studies (id) ON DELETE CASCADE,
     entity_type      VARCHAR(100) NOT NULL,
-    entity_id        UUID NOT NULL,
+    entity_id        VARCHAR(36) NOT NULL,
     key              VARCHAR(200) NOT NULL,
     value            TEXT NOT NULL,
     ontology_term_id UUID REFERENCES ontology_terms (id) ON DELETE SET NULL
