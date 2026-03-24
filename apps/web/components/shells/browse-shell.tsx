@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { FilterButton } from "@/components/ui/filter-button";
 import { apiFetch } from "@/lib/api";
 import type { SearchResponse } from "@/types";
 
@@ -58,30 +59,17 @@ export function BrowseShell({ title, description }: BrowseShellProps) {
       <aside className="w-40 shrink-0 pt-0.5">
         <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-3">Entity</p>
         <div className="space-y-0.5">
-          <button
-            type="button"
-            onClick={() => selectType(undefined)}
-            className={`block w-full text-left rounded px-2 py-1.5 text-sm transition-colors ${
-              !activeType
-                ? "text-accent-600 font-medium bg-accent-50/70"
-                : "text-gray-500 hover:text-gray-900 hover:bg-gray-50"
-            }`}
-          >
+          <FilterButton active={!activeType} onClick={() => selectType(undefined)}>
             All
-          </button>
+          </FilterButton>
           {ENTITY_TYPES.map((type) => (
-            <button
+            <FilterButton
               key={type}
-              type="button"
+              active={activeType === type}
               onClick={() => selectType(type)}
-              className={`block w-full text-left rounded px-2 py-1.5 text-sm transition-colors ${
-                activeType === type
-                  ? "text-accent-600 font-medium bg-accent-50/70"
-                  : "text-gray-500 hover:text-gray-900 hover:bg-gray-50"
-              }`}
             >
               {ENTITY_TYPE_LABELS[type] ?? type}
-            </button>
+            </FilterButton>
           ))}
         </div>
       </aside>

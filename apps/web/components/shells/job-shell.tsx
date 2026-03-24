@@ -45,6 +45,8 @@ export function JobSubmitForm() {
           <label className="block text-xs font-medium text-gray-400 mb-1.5">Sequence A (FASTA)</label>
           <textarea
             className="w-full rounded-md border border-gray-200 p-3 font-mono text-xs text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-accent-600 focus:border-accent-600 transition-colors resize-none"
+            rows={4}
+            placeholder={">seq_a\nMKTLLLTLVVVTIVLAFLSS…"}
             value={seqA}
             onChange={(e) => setSeqA(e.target.value)}
             required
