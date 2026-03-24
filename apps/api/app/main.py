@@ -1,12 +1,13 @@
 """FastAPI application factory."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pathlib import Path
 
+from app.api.routes import data, health, jobs, proteins, search, studies
 from app.core.config import settings
-from app.api.routes import health, studies, data, proteins, jobs, search
 
 app = FastAPI(
     title=settings.app_name,
