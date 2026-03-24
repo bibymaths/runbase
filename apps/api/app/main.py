@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import data, health, jobs, proteins, search, studies
 from app.core.config import settings
+from app.core.errors import register_exception_handlers
 
 app = FastAPI(
     title=settings.app_name,
@@ -24,6 +25,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+register_exception_handlers(app)
 
 app.include_router(health.router)
 app.include_router(studies.router)
