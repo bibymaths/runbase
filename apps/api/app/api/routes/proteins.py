@@ -1,0 +1,44 @@
+"""Proteins and PTM routes."""
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.db.session import get_db
+from app.models.ptm import Protein
+from app.schemas.common import Page, PageMeta
+from app.schemas.proteins import ProteinDetail, ProteinRead
+
+router = APIRouter(prefix="/proteins", tags=["proteins"])
+
+
+@router.get("", response_model=Page[ProteinRead])
+def list_proteins(
+    gene_name: str | None = None,
+    organism: str | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> Page[ProteinRead]:
+    q = select(Protein)
+    if gene_name:
+        q = q.where(Protein.gene_name.ilike(f"%{gene_name}%"))
+    if organism:
+        q = q.where(Protein.organism.ilike(f"%{organism}%"))
+    items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
+    return Page(
+        items=[ProteinRead.model_validate(p) for p in items],
+        meta=PageMeta(total=len(items), page=page, page_size=page_size),
+    )
+
+
+@router.get("/{protein_id}", response_model=ProteinDetail)
+def get_protein(protein_id: str, db: Session = Depends(get_db)) -> ProteinDetail:
+    protein = db.scalar(
+        select(Protein)
+        .where(Protein.id == protein_id)
+        .options(selectinload(Protein.ptm_sites))
+    )
+    if protein is None:
+        raise HTTPException(status_code=404, detail="Protein not found")
+    return ProteinDetail.model_validate(protein)
