@@ -1,5 +1,6 @@
 "use client";
 
+import { use } from "react";
 import { useProtein } from "@/hooks/use-proteins";
 import { RecordShell } from "@/components/shells/record-shell";
 import { DataTable } from "@/components/ui/data-table";
@@ -13,8 +14,9 @@ const ptmColumns: ColumnDef<PtmSite>[] = [
   { accessorKey: "description", header: "Notes" },
 ];
 
-export default function ProteinDetailPage({ params }: { params: { id: string } }) {
-  const { data: protein, isLoading, error } = useProtein(params.id);
+export default function ProteinDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { data: protein, isLoading, error } = useProtein(id);
 
   if (isLoading) return <p className="text-sm text-gray-400">Loading…</p>;
   if (error || !protein) return <p className="text-sm text-red-500">Protein not found.</p>;

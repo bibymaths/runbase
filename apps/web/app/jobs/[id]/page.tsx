@@ -1,11 +1,13 @@
 "use client";
 
+import { use } from "react";
 import { useJob } from "@/hooks/use-jobs";
 import { RecordShell } from "@/components/shells/record-shell";
 import { API_BASE } from "@/lib/api";
 
-export default function JobDetailPage({ params }: { params: { id: string } }) {
-  const { data: job, isLoading, error } = useJob(params.id);
+export default function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { data: job, isLoading, error } = useJob(id);
 
   if (isLoading) return <p className="text-sm text-gray-400">Loading…</p>;
   if (error || !job) return <p className="text-sm text-red-500">Job not found.</p>;
