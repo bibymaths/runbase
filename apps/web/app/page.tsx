@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function HomePage() {
   return (
     <div className="max-w-2xl">
@@ -16,7 +18,7 @@ export default function HomePage() {
           { href: "/jobs", label: "Alignment Jobs", desc: "Submit and track sequence alignment" },
           { href: "/explore", label: "Explore", desc: "Cross-entity search and filtering" },
         ].map(({ href, label, desc }) => (
-          <a
+          <Link
             key={href}
             href={href}
             className="group block rounded-lg border border-gray-200 bg-white p-6 shadow-sm hover:border-accent-600 hover:shadow-md transition-all"
@@ -25,7 +27,7 @@ export default function HomePage() {
               {label}
             </div>
             <div className="mt-1 text-sm text-gray-500">{desc}</div>
-          </a>
+          </Link>
         ))}
       </div>
     </div>

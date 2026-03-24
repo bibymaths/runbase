@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useProteins } from "@/hooks/use-proteins";
 import { DataTable } from "@/components/ui/data-table";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -10,12 +11,12 @@ const columns: ColumnDef<Protein>[] = [
     accessorKey: "gene_name",
     header: "Gene",
     cell: ({ row, getValue }) => (
-      <a
+      <Link
         href={`/proteins/${row.original.id}`}
         className="font-medium text-accent-600 hover:underline"
       >
         {getValue() as string}
-      </a>
+      </Link>
     ),
   },
   { accessorKey: "name", header: "Protein Name" },
