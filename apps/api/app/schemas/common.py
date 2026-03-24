@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Generic, TypeVar
-
 from pydantic import BaseModel
-
-T = TypeVar("T")
 
 
 class PageMeta(BaseModel):
@@ -15,7 +11,7 @@ class PageMeta(BaseModel):
     page_size: int
 
 
-class Page(BaseModel, Generic[T]):
+class Page[T](BaseModel):
     items: list[T]
     meta: PageMeta
 

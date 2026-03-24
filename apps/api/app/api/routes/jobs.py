@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.session import get_db
-from app.models.jobs import Job, JobInput, JobLog, JobOutput, JobParam
+from app.models.jobs import Job, JobInput, JobLog, JobParam
 from app.schemas.common import Page, PageMeta
 from app.schemas.jobs import JobCreate, JobDetail, JobRead
 
@@ -26,7 +26,9 @@ def list_jobs(
     if status:
         q = q.where(Job.status == status)
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
-    items = db.scalars(q.order_by(Job.created_at.desc()).offset((page - 1) * page_size).limit(page_size)).all()
+    items = db.scalars(
+        q.order_by(Job.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
+    ).all()
     return Page(
         items=[JobRead.model_validate(j) for j in items],
         meta=PageMeta(total=total, page=page, page_size=page_size),
@@ -55,8 +57,14 @@ def create_job(payload: JobCreate, db: Session = Depends(get_db)) -> JobRead:
     db.add(job)
     db.flush()
 
-    db.add(JobInput(job_id=job.id, label="sequence_a", content_type="fasta", inline_content=payload.sequence_a))
-    db.add(JobInput(job_id=job.id, label="sequence_b", content_type="fasta", inline_content=payload.sequence_b))
+    db.add(JobInput(
+        job_id=job.id, label="sequence_a", content_type="fasta",
+        inline_content=payload.sequence_a,
+    ))
+    db.add(JobInput(
+        job_id=job.id, label="sequence_b", content_type="fasta",
+        inline_content=payload.sequence_b,
+    ))
 
     for key, value in payload.params.items():
         db.add(JobParam(job_id=job.id, key=key, value=value))

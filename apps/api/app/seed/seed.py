@@ -42,10 +42,16 @@ def seed_ptm(db: Session) -> None:
         print("  PTM data already present, skipping.")
         return
 
-    study1 = Study(id=_id(), name="EGFR Phosphorylation Dynamics", modality="ptm", organism="Homo sapiens",
-                   description="Time-series phospho-proteomics of EGFR signalling in breast cancer cell lines.")
-    study2 = Study(id=_id(), name="AKT1/MAPK1 Cross-talk Study", modality="ptm", organism="Homo sapiens",
-                   description="Dual PTM profiling of AKT1 and MAPK1 under hypoxia and normoxia conditions.")
+    study1 = Study(
+        id=_id(), name="EGFR Phosphorylation Dynamics", modality="ptm", organism="Homo sapiens",
+        description=(
+            "Time-series phospho-proteomics of EGFR signalling in breast cancer cell lines."
+        ),
+    )
+    study2 = Study(
+        id=_id(), name="AKT1/MAPK1 Cross-talk Study", modality="ptm", organism="Homo sapiens",
+        description="Dual PTM profiling of AKT1 and MAPK1 under hypoxia and normoxia conditions.",
+    )
     db.add_all([study1, study2])
     db.flush()
 
@@ -55,11 +61,26 @@ def seed_ptm(db: Session) -> None:
     db.flush()
 
     samples = [
-        Sample(id=_id(), dataset_id=ds1.id, name="MCF7_t0", condition="control", disease="Breast adenocarcinoma"),
-        Sample(id=_id(), dataset_id=ds1.id, name="MCF7_t30", condition="EGF 30min", disease="Breast adenocarcinoma"),
-        Sample(id=_id(), dataset_id=ds1.id, name="MCF7_t120", condition="EGF 120min", disease="Breast adenocarcinoma"),
-        Sample(id=_id(), dataset_id=ds2.id, name="HeLa_normoxia", condition="normoxia", disease="Cervical cancer"),
-        Sample(id=_id(), dataset_id=ds2.id, name="HeLa_hypoxia", condition="hypoxia", disease="Cervical cancer"),
+        Sample(
+            id=_id(), dataset_id=ds1.id, name="MCF7_t0",
+            condition="control", disease="Breast adenocarcinoma",
+        ),
+        Sample(
+            id=_id(), dataset_id=ds1.id, name="MCF7_t30",
+            condition="EGF 30min", disease="Breast adenocarcinoma",
+        ),
+        Sample(
+            id=_id(), dataset_id=ds1.id, name="MCF7_t120",
+            condition="EGF 120min", disease="Breast adenocarcinoma",
+        ),
+        Sample(
+            id=_id(), dataset_id=ds2.id, name="HeLa_normoxia",
+            condition="normoxia", disease="Cervical cancer",
+        ),
+        Sample(
+            id=_id(), dataset_id=ds2.id, name="HeLa_hypoxia",
+            condition="hypoxia", disease="Cervical cancer",
+        ),
     ]
     db.add_all(samples)
     db.flush()
@@ -123,8 +144,11 @@ def seed_ptm(db: Session) -> None:
             ))
 
     # Ontology / annotations
-    doid = OntologyTerm(id=_id(), ontology="DOID", accession="DOID:1612",
-                        label="breast cancer", description="A thoracic cancer that originates in the mammary gland.")
+    doid = OntologyTerm(
+        id=_id(), ontology="DOID", accession="DOID:1612",
+        label="breast cancer",
+        description="A thoracic cancer that originates in the mammary gland.",
+    )
     db.add(doid)
     db.flush()
 
@@ -162,8 +186,10 @@ def seed_rnaseq(db: Session) -> None:
     import random
     random.seed(7)
 
-    study = Study(id=_id(), name="Hypoxia RNA-seq Panel", modality="rnaseq", organism="Homo sapiens",
-                  description="Bulk RNA-seq of HeLa cells under normoxia/hypoxia conditions.")
+    study = Study(
+        id=_id(), name="Hypoxia RNA-seq Panel", modality="rnaseq", organism="Homo sapiens",
+        description="Bulk RNA-seq of HeLa cells under normoxia/hypoxia conditions.",
+    )
     db.add(study)
     db.flush()
 
@@ -180,7 +206,10 @@ def seed_rnaseq(db: Session) -> None:
     db.add_all(samples)
     db.flush()
 
-    assays = [Assay(id=_id(), sample_id=s.id, assay_type="rnaseq", platform="Illumina NovaSeq") for s in samples]
+    assays = [
+        Assay(id=_id(), sample_id=s.id, assay_type="rnaseq", platform="Illumina NovaSeq")
+        for s in samples
+    ]
     db.add_all(assays)
     db.flush()
 
@@ -189,8 +218,10 @@ def seed_rnaseq(db: Session) -> None:
         db.add(feat)
         db.flush()
 
-        gf = GeneFeature(id=_id(), feature_id=feat.id, ensembl_id=ensembl_id, gene_name=gene_name,
-                         chromosome=chrom, start_pos=start, end_pos=end, strand=strand, biotype="protein_coding")
+        gf = GeneFeature(
+            id=_id(), feature_id=feat.id, ensembl_id=ensembl_id, gene_name=gene_name,
+            chromosome=chrom, start_pos=start, end_pos=end, strand=strand, biotype="protein_coding",
+        )
         db.add(gf)
         db.flush()
 
@@ -205,7 +236,9 @@ def seed_rnaseq(db: Session) -> None:
             sample = sample_by_id[assay.sample_id]
             is_hyp = sample.condition == "hypoxia"
             base_count = random.randint(500, 8000)
-            tpm_val = base_count / 10.0 * (1.4 if is_hyp and gene_name in ("HIF1A", "VEGFA") else 1.0)
+            tpm_val = base_count / 10.0 * (
+                1.4 if is_hyp and gene_name in ("HIF1A", "VEGFA") else 1.0
+            )
             db.add(ExpressionMeasurement(
                 id=_id(), gene_id=gf.id, assay_id=assay.id,
                 raw_count=base_count, tpm=tpm_val, fpkm=tpm_val * 0.9,
@@ -248,8 +281,14 @@ def seed_jobs(db: Session) -> None:
         db.add(job)
         db.flush()
 
-        db.add(JobInput(id=_id(), job_id=job.id, label="sequence_a", content_type="fasta", inline_content=seq_a))
-        db.add(JobInput(id=_id(), job_id=job.id, label="sequence_b", content_type="fasta", inline_content=seq_b))
+        db.add(JobInput(
+            id=_id(), job_id=job.id, label="sequence_a",
+            content_type="fasta", inline_content=seq_a,
+        ))
+        db.add(JobInput(
+            id=_id(), job_id=job.id, label="sequence_b",
+            content_type="fasta", inline_content=seq_b,
+        ))
 
         for k, v in params.items():
             db.add(JobParam(id=_id(), job_id=job.id, key=k, value=v))
@@ -290,9 +329,9 @@ def seed_jobs(db: Session) -> None:
 # ---------------------------------------------------------------------------
 
 def run() -> None:
+    import app.models  # noqa: F401 — ensure all models are registered
     from app.db.session import engine
     from app.models.base import Base
-    import app.models  # noqa: F401 — ensure all models are registered
 
     Base.metadata.create_all(bind=engine)
 
