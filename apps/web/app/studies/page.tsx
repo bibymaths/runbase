@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import type { Study } from "@/types";
 
-const MODALITIES = ["ptm", "rnaseq", "mass_spec"];
+const MODALITIES = ["ptm", "rnaseq"];
 
 const columns: ColumnDef<Study>[] = [
   { accessorKey: "name", header: "Name", enableSorting: true },

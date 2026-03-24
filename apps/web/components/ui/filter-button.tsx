@@ -9,6 +9,7 @@ interface FilterButtonProps {
 export function FilterButton({ active, onClick, children }: FilterButtonProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
       className={`block w-full text-left rounded px-2 py-1.5 text-sm transition-colors ${
         active

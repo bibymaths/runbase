@@ -22,6 +22,14 @@ function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
   return <ArrowUpDown className="h-3 w-3 opacity-30" />;
 }
 
+function sortAriaValue(
+  sorted: false | "asc" | "desc"
+): "ascending" | "descending" | "none" {
+  if (sorted === "asc") return "ascending";
+  if (sorted === "desc") return "descending";
+  return "none";
+}
+
 export function DataTable<TData>({
   columns,
   data,
@@ -40,6 +48,7 @@ export function DataTable<TData>({
         onSortingChange(next);
       },
       manualSorting: true,
+      enableMultiSort: false,
     }),
   });
 
@@ -55,15 +64,23 @@ export function DataTable<TData>({
                 return (
                   <th
                     key={header.id}
-                    className={`px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500 select-none ${canSort ? "cursor-pointer hover:text-gray-700" : ""}`}
-                    onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
+                    className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"
+                    aria-sort={canSort ? sortAriaValue(sorted) : undefined}
                   >
-                    <span className="inline-flex items-center gap-1">
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(header.column.columnDef.header, header.getContext())}
-                      {canSort && <SortIcon direction={sorted} />}
-                    </span>
+                    {header.isPlaceholder ? null : canSort ? (
+                      <button
+                        type="button"
+                        onClick={header.column.getToggleSortingHandler()}
+                        className="inline-flex items-center gap-1 select-none cursor-pointer hover:text-gray-700"
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        <SortIcon direction={sorted} />
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                      </span>
+                    )}
                   </th>
                 );
               })}

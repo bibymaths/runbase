@@ -1,5 +1,7 @@
 """Proteins and PTM routes."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -27,7 +29,7 @@ def list_proteins(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
     sort: str = Query("gene_name"),
-    dir: str = Query("asc"),
+    dir: Literal["asc", "desc"] = Query("asc"),
     db: Session = Depends(get_db),
 ) -> Page[ProteinRead]:
     q = select(Protein)
@@ -36,9 +38,12 @@ def list_proteins(
     if organism:
         q = q.where(Protein.organism.ilike(f"%{organism}%"))
     sort_col = _PROTEIN_SORT_COLS.get(sort, Protein.gene_name)
-    q = q.order_by(sort_col.desc() if dir == "desc" else sort_col.asc())
-    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
-    items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
+    total = db.scalar(select(func.count()).select_from(q.order_by(None).subquery())) or 0
+    items = db.scalars(
+        q.order_by(sort_col.desc() if dir == "desc" else sort_col.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
     return Page(
         items=[ProteinRead.model_validate(p) for p in items],
         meta=PageMeta(total=total, page=page, page_size=page_size),

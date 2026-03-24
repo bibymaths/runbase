@@ -10,6 +10,7 @@ interface PaginationProps {
 
 export function Pagination({ page, pageSize, total, onPageChange }: PaginationProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const displayPage = Math.min(Math.max(page, 1), totalPages);
 
   return (
     <div className="flex items-center justify-between mt-4 text-sm text-gray-500">
@@ -27,7 +28,7 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
           <ChevronLeft className="h-3.5 w-3.5" />
         </Button>
         <span className="px-2 tabular-nums">
-          {page} / {totalPages}
+          {displayPage} / {totalPages}
         </span>
         <Button
           variant="secondary"

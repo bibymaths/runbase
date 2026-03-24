@@ -15,9 +15,16 @@ interface BrowseShellProps {
 
 const ENTITY_TYPES = ["study", "protein", "job"];
 
+const ENTITY_TYPE_LABELS: Record<string, string> = {
+  study: "Studies",
+  protein: "Proteins",
+  job: "Jobs",
+};
+
 function entityDetailPath(entityType: string, id: string): string {
   if (entityType === "protein") return `/proteins/${id}`;
   if (entityType === "job") return `/jobs/${id}`;
+  if (entityType === "study") return `/studies/${id}`;
   return `/studies`;
 }
 
@@ -55,6 +62,7 @@ export function BrowseShell({ title, description }: BrowseShellProps) {
           </h3>
           <div className="space-y-0.5">
             <button
+              type="button"
               onClick={() => selectType(undefined)}
               className={`block w-full text-left rounded px-2 py-1.5 text-sm transition-colors ${
                 !activeType
@@ -67,14 +75,15 @@ export function BrowseShell({ title, description }: BrowseShellProps) {
             {ENTITY_TYPES.map((type) => (
               <button
                 key={type}
+                type="button"
                 onClick={() => selectType(type)}
-                className={`block w-full text-left rounded px-2 py-1.5 text-sm capitalize transition-colors ${
+                className={`block w-full text-left rounded px-2 py-1.5 text-sm transition-colors ${
                   activeType === type
                     ? "bg-accent-50 text-accent-700 font-medium"
                     : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
-                {type}s
+                {ENTITY_TYPE_LABELS[type] ?? type}
               </button>
             ))}
           </div>

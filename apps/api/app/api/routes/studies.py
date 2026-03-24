@@ -1,6 +1,8 @@
 """Studies, datasets, and samples routes."""
 
-from fastapi import APIRouter, Depends, Query
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -27,7 +29,7 @@ def list_studies(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
     sort: str = Query("created_at"),
-    dir: str = Query("desc"),
+    dir: Literal["asc", "desc"] = Query("desc"),
     db: Session = Depends(get_db),
 ) -> Page[StudyRead]:
     q = select(Study)
@@ -36,9 +38,12 @@ def list_studies(
     if organism:
         q = q.where(Study.organism.ilike(f"%{organism}%"))
     sort_col = _STUDY_SORT_COLS.get(sort, Study.created_at)
-    q = q.order_by(sort_col.desc() if dir == "desc" else sort_col.asc())
-    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
-    items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
+    total = db.scalar(select(func.count()).select_from(q.order_by(None).subquery())) or 0
+    items = db.scalars(
+        q.order_by(sort_col.desc() if dir == "desc" else sort_col.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
     return Page(
         items=[StudyRead.model_validate(s) for s in items],
         meta=PageMeta(total=total, page=page, page_size=page_size),
@@ -82,3 +87,11 @@ def list_samples(
         items=[SampleRead.model_validate(s) for s in items],
         meta=PageMeta(total=total, page=page, page_size=page_size),
     )
+
+
+@router.get("/{study_id}", response_model=StudyRead)
+def get_study(study_id: str, db: Session = Depends(get_db)) -> StudyRead:
+    study = db.scalar(select(Study).where(Study.id == study_id))
+    if study is None:
+        raise HTTPException(status_code=404, detail="Study not found")
+    return StudyRead.model_validate(study)
