@@ -1,14 +1,17 @@
 /**
  * Design tokens — single source of truth for the BioPlat visual system.
  *
- * These values are reflected in tailwind.config.js (apps/web) and should be
- * kept in sync.  When this package is extracted into a proper workspace
- * package, consumers can import this object and spread it into their Tailwind
- * config's ``theme.extend`` section.
+ * In the `apps/web` project, only a subset of these values (currently
+ * `fontFamily` and `colors.accent`) are mirrored into tailwind.config.js.
+ * Additional tokens such as `colors.surface`, `borderRadius`, `boxShadow`,
+ * and `transitionDuration` are defined here for consumers that explicitly
+ * extend their own Tailwind theme.
  *
- * Usage in tailwind.config.js:
+ * When this package is consumed from another app, you can import this object
+ * and spread it into your Tailwind config's `theme.extend` section:
  *
- *   const { theme } = require("@bioplat/ui/theme");
+ *   // tailwind.config.js
+ *   const { theme } = require("./packages/ui/theme");
  *   module.exports = { theme: { extend: theme } };
  */
 

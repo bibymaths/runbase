@@ -1,5 +1,8 @@
 /**
- * Template page — copy this file to scaffold a new list/browse page.
+ * Template — copy this file to scaffold a new list/browse page.
+ *
+ * This file lives outside ``app/`` intentionally: it is NOT a Next.js route.
+ * Copy it to ``app/<your-entity>/page.tsx`` when adding a new entity page.
  *
  * Replace every occurrence of "Widget" / "widget" / "widgets" with your
  * entity name.  Steps:

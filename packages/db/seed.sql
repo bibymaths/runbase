@@ -6,8 +6,9 @@
 --
 --   psql "$DATABASE_URL" -f seed.sql
 --
--- Or via the Python client utility:
+-- -- Or via the Python client utility (run from packages/db/):
 --
+--   cd packages/db
 --   python -c "from client import execute_sql_file; execute_sql_file('seed.sql')"
 --
 -- This file inserts a minimal reference dataset useful for local development

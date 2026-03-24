@@ -4,14 +4,22 @@ This module is intentionally framework-agnostic (no FastAPI, no SQLAlchemy).
 Use it for admin scripts, one-off migrations, or CLI tooling that needs direct
 database access without the full application stack.
 
-Usage (from repository root or packages/db/):
+Usage (run from the ``packages/db/`` directory):
 
+    cd packages/db
     python -c "
     from client import get_connection
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute('SELECT version()')
             print(cur.fetchone())
+    "
+
+Or use ``PYTHONPATH`` to invoke from the repository root:
+
+    PYTHONPATH=packages/db python -c "
+    from client import get_connection
+    with get_connection() as conn: ...
     "
 
 Environment variables (can also be set via a .env file in this directory):

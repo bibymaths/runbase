@@ -28,8 +28,13 @@ class NotFoundError(BioplatError):
     detail = "Resource not found."
 
 
-class ValidationError(BioplatError):
-    """Raised when input data fails domain-level validation."""
+class DomainValidationError(BioplatError):
+    """Raised when input data fails domain-level validation.
+
+    Named ``DomainValidationError`` (not ``ValidationError``) to avoid
+    shadowing Pydantic's ``ValidationError`` and FastAPI's
+    ``RequestValidationError``, which are both imported throughout the stack.
+    """
 
     status_code = 422
     detail = "Validation failed."

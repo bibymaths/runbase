@@ -27,10 +27,12 @@ export function Button({
   variant = "primary",
   size = "md",
   className,
+  type = "button",
   ...props
 }: ButtonProps) {
   return (
     <button
+      type={type}
       className={cn(
         // Base
         "inline-flex items-center justify-center rounded-md font-medium transition-colors",
