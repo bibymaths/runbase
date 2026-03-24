@@ -12,12 +12,22 @@ from app.schemas.proteins import ProteinDetail, ProteinRead
 router = APIRouter(prefix="/proteins", tags=["proteins"])
 
 
+_PROTEIN_SORT_COLS = {
+    "gene_name": Protein.gene_name,
+    "name": Protein.name,
+    "organism": Protein.organism,
+    "uniprot_id": Protein.uniprot_id,
+}
+
+
 @router.get("", response_model=Page[ProteinRead])
 def list_proteins(
     gene_name: str | None = None,
     organism: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
+    sort: str = Query("gene_name"),
+    dir: str = Query("asc"),
     db: Session = Depends(get_db),
 ) -> Page[ProteinRead]:
     q = select(Protein)
@@ -25,6 +35,8 @@ def list_proteins(
         q = q.where(Protein.gene_name.ilike(f"%{gene_name}%"))
     if organism:
         q = q.where(Protein.organism.ilike(f"%{organism}%"))
+    sort_col = _PROTEIN_SORT_COLS.get(sort, Protein.gene_name)
+    q = q.order_by(sort_col.desc() if dir == "desc" else sort_col.asc())
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
     return Page(

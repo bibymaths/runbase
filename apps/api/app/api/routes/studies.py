@@ -12,12 +12,22 @@ from app.schemas.studies import DatasetRead, SampleRead, StudyRead
 router = APIRouter(prefix="/studies", tags=["studies"])
 
 
+_STUDY_SORT_COLS = {
+    "name": Study.name,
+    "modality": Study.modality,
+    "organism": Study.organism,
+    "created_at": Study.created_at,
+}
+
+
 @router.get("", response_model=Page[StudyRead])
 def list_studies(
     modality: str | None = None,
     organism: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
+    sort: str = Query("created_at"),
+    dir: str = Query("desc"),
     db: Session = Depends(get_db),
 ) -> Page[StudyRead]:
     q = select(Study)
@@ -25,6 +35,8 @@ def list_studies(
         q = q.where(Study.modality == modality)
     if organism:
         q = q.where(Study.organism.ilike(f"%{organism}%"))
+    sort_col = _STUDY_SORT_COLS.get(sort, Study.created_at)
+    q = q.order_by(sort_col.desc() if dir == "desc" else sort_col.asc())
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.offset((page - 1) * page_size).limit(page_size)).all()
     return Page(
