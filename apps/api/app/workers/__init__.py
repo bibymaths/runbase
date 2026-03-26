@@ -15,7 +15,11 @@ import logging
 import signal
 import time
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
 from app.core.config import settings
+from app.models.job import Job
 from app.schedulers.local_scheduler import LocalScheduler
 
 logger = logging.getLogger(__name__)
@@ -81,11 +85,6 @@ def run_batch(batch_size: int | None = None, max_workers: int = 4) -> int:
 
     logger.info("Batch worker starting (batch_size=%d).", size)
     dispatched = 0
-
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
-
-    from app.models.job import Job
 
     engine = create_engine(db_url, pool_pre_ping=True)
     session_factory = sessionmaker(bind=engine)

@@ -210,7 +210,7 @@ def transition_status(
         event = JobEvent(
             job_id=job.id,
             level="info",
-            event_type=f"job.{new_status}.noop",
+            event_type=f"job.{new_status}.idempotent",
             message=f"Idempotent no-op: job already in '{new_status}'.",
         )
         db.add(event)

@@ -220,22 +220,30 @@ class BaseRunner(ABC):
                             chunk.decode("utf-8", errors="replace"),
                         )
 
-                stdout_thread = threading.Thread(
-                    target=_stream,
-                    args=(proc.stdout, "stdout"),
-                    daemon=True,
-                )
-                stderr_thread = threading.Thread(
-                    target=_stream,
-                    args=(proc.stderr, "stderr"),
-                    daemon=True,
-                )
-                stdout_thread.start()
-                stderr_thread.start()
+                stdout_thread = None
+                stderr_thread = None
+
+                if proc.stdout:
+                    stdout_thread = threading.Thread(
+                        target=_stream,
+                        args=(proc.stdout, "stdout"),
+                        daemon=True,
+                    )
+                    stdout_thread.start()
+
+                if proc.stderr:
+                    stderr_thread = threading.Thread(
+                        target=_stream,
+                        args=(proc.stderr, "stderr"),
+                        daemon=True,
+                    )
+                    stderr_thread.start()
 
                 exit_code = proc.wait(timeout=timeout)
-                stdout_thread.join(timeout=5)
-                stderr_thread.join(timeout=5)
+                if stdout_thread is not None:
+                    stdout_thread.join(timeout=5)
+                if stderr_thread is not None:
+                    stderr_thread.join(timeout=5)
 
             except subprocess.TimeoutExpired:
                 proc.kill()

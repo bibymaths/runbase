@@ -135,9 +135,9 @@ class LocalScheduler(BaseScheduler):
                     job.retry_count + 1,
                     settings.max_retries,
                 )
-                from app.services.job_service import retry_job
-
                 try:
+                    from app.services.job_service import retry_job
+
                     new_job = retry_job(db, job.public_id)
                     self.enqueue(new_job.id)
                 except Exception:
