@@ -123,8 +123,12 @@ class TestRegistry:
         assert "CppSubmoduleRunner" in class_names
         assert "CppBinaryRunner" in class_names
 
-    def test_register_custom_runner(self) -> None:
-        """Custom runner can be registered and then retrieved."""
+    def test_register_custom_runner(self, monkeypatch) -> None:
+        """Custom runner can be registered without leaking into the global registry."""
+        import app.runners.registry as reg_mod
+
+        original = dict(reg_mod._REGISTRY)
+        monkeypatch.setattr(reg_mod, "_REGISTRY", dict(original))
 
         class DummyRunner(PythonPypiRunner):
             pass
@@ -132,6 +136,8 @@ class TestRegistry:
         register_runner("custom", "demo", DummyRunner)
         runner = get_runner("custom", "demo")
         assert isinstance(runner, DummyRunner)
+        # Verify the global registry is NOT modified (monkeypatch restores it)
+        assert ("custom", "demo") not in original
 
     def test_error_message_includes_available_keys(self) -> None:
         with pytest.raises(UnknownRunnerError, match="Available"):
@@ -288,7 +294,7 @@ class TestPythonSubmoduleCollectArtifacts:
         (tmp_path / "debug.log").write_text("log")
         (tmp_path / "skip.bin").write_bytes(b"\x00")
 
-        tool = _make_tool(artifact_rules_json=["*.txt", "*.log"])
+        tool = _make_tool(artifact_rules_json={"patterns": ["*.txt", "*.log"]})
         job = MagicMock()
         job.tool_id = "tool-id"
 
@@ -340,7 +346,7 @@ class TestPythonSubmoduleCollectArtifacts:
         assert any(p.name == "out.csv" for p in artifacts)
 
     def test_returns_empty_for_empty_workdir(self, tmp_path: Path) -> None:
-        tool = _make_tool(artifact_rules_json=["*.txt"])
+        tool = _make_tool(artifact_rules_json={"patterns": ["*.txt"]})
         job = MagicMock()
         job.tool_id = "tool-id"
 
@@ -542,10 +548,10 @@ class TestPythonPypiPipInstall:
         cmd = mock_call.call_args[0][0]
         assert "somepkg==2.3.4" in cmd
 
-    def test_collect_artifacts_with_list_rules(self, tmp_path: Path) -> None:
+    def test_collect_artifacts_with_dict_rules(self, tmp_path: Path) -> None:
         (tmp_path / "out.txt").write_text("data")
 
-        tool = _make_tool(artifact_rules_json=["*.txt"])
+        tool = _make_tool(artifact_rules_json={"patterns": ["*.txt"]})
         job = MagicMock()
         job.tool_id = "tool-id"
 
@@ -734,7 +740,7 @@ class TestCppSubmoduleCollectArtifacts:
         (tmp_path / "output.txt").write_text("line_count: 5")
         (tmp_path / "ignored.bin").write_bytes(b"\x00")
 
-        tool = _make_tool(artifact_rules_json=["*.txt"])
+        tool = _make_tool(artifact_rules_json={"patterns": ["*.txt"]})
         job = MagicMock()
         job.tool_id = "tool-id"
 
@@ -756,8 +762,12 @@ class TestCppSubmoduleCollectArtifacts:
 
 
 class TestCppBinaryValidateConfig:
-    def test_valid_config(self) -> None:
-        tool = _make_tool(executable_path="/usr/bin/wc")
+    def test_valid_config(self, tmp_path: Path) -> None:
+        exe = tmp_path / "mybinary"
+        exe.write_bytes(b"ELF")
+        exe.chmod(exe.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+
+        tool = _make_tool(executable_path=str(exe))
         problems = CppBinaryRunner.validate_config(tool)
         assert problems == []
 
@@ -766,6 +776,22 @@ class TestCppBinaryValidateConfig:
         problems = CppBinaryRunner.validate_config(tool)
         assert len(problems) == 1
         assert "executable_path" in problems[0]
+
+    def test_executable_path_not_found(self, tmp_path: Path) -> None:
+        tool = _make_tool(executable_path=str(tmp_path / "nonexistent"))
+        problems = CppBinaryRunner.validate_config(tool)
+        assert len(problems) == 1
+        assert "not found" in problems[0].lower()
+
+    def test_executable_not_runnable(self, tmp_path: Path) -> None:
+        exe = tmp_path / "notexec"
+        exe.write_bytes(b"data")
+        exe.chmod(0o644)
+
+        tool = _make_tool(executable_path=str(exe))
+        problems = CppBinaryRunner.validate_config(tool)
+        assert len(problems) == 1
+        assert "not runnable" in problems[0].lower() or "execute permission" in problems[0].lower()
 
 
 class TestCppBinaryRenderCommand:
@@ -890,7 +916,7 @@ class TestCppBinaryCollectArtifacts:
         (tmp_path / "debug.log").write_text("log")
         (tmp_path / "binary.bin").write_bytes(b"\x00")
 
-        tool = _make_tool(artifact_rules_json=["*.txt"])
+        tool = _make_tool(artifact_rules_json={"patterns": ["*.txt"]})
         job = MagicMock()
         job.tool_id = "tool-id"
 

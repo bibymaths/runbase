@@ -34,10 +34,10 @@ Each directory contains:
   "entrypoint": "python -m my_tool",
   "version": "1.0.0",
   "default_command_template": "python -m my_tool --input ${input_file} --output ${workdir}/result.txt",
-  "input_schema": { ... },
-  "output_schema": { ... },
-  "artifact_rules": ["*.txt", "*.json"],
-  "resource_defaults": { "timeout_seconds": 300, "memory_mb": 512 }
+  "input_schema_json": { ... },
+  "output_schema_json": { ... },
+  "artifact_rules_json": ["*.txt", "*.json"],
+  "resource_defaults_json": { "timeout_seconds": 300, "memory_mb": 512 }
 }
 ```
 
@@ -49,7 +49,7 @@ curl -X POST http://localhost:8000/tools \
   -d @tool.json
 ```
 
-Or through the admin UI at `/admin/tools`.
+Or through the web admin interface, if available.
 
 ### 3. Validate the config
 
