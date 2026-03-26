@@ -30,3 +30,14 @@ class BaseScheduler(ABC):
         currently running jobs.
         """
         ...
+
+    # ------------------------------------------------------------------
+    # Optional methods — subclasses may override
+    # ------------------------------------------------------------------
+
+    def cancel(self, job_id: str) -> None:
+        """Cancel a running job. Optional — default is no-op."""
+
+    def status(self, job_id: str) -> str | None:
+        """Query the scheduler for a job's current status. Optional."""
+        return None

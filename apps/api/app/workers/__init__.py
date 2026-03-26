@@ -15,7 +15,11 @@ import logging
 import signal
 import time
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
 from app.core.config import settings
+from app.models.job import Job
 from app.schedulers.local_scheduler import LocalScheduler
 
 logger = logging.getLogger(__name__)
@@ -67,3 +71,51 @@ def run_worker(
         logger.info("Shutting down scheduler…")
         scheduler.shutdown(wait=True)
         logger.info("Worker stopped.")
+
+
+def run_batch(batch_size: int | None = None, max_workers: int = 4) -> int:
+    """Process up to *batch_size* pending jobs, then exit.
+
+    Returns the number of jobs dispatched.  Useful for cron-style
+    execution or CI pipelines.
+
+    Raises ``ValueError`` if *batch_size* is zero or negative.
+    """
+    if batch_size is None:
+        size = settings.batch_size
+    else:
+        size = batch_size
+
+    if size <= 0:
+        raise ValueError(f"batch_size must be a positive integer, got {size}.")
+    db_url = settings.database_url
+    scheduler = LocalScheduler(db_url=db_url, max_workers=max_workers)
+
+    logger.info("Batch worker starting (batch_size=%d).", size)
+    dispatched = 0
+
+    engine = create_engine(db_url, pool_pre_ping=True)
+    session_factory = sessionmaker(bind=engine)
+    db = session_factory()
+
+    try:
+        pending_jobs = (
+            db.query(Job)
+            .filter(Job.status == "pending")
+            .order_by(Job.created_at.asc())
+            .limit(size)
+            .all()
+        )
+        for job in pending_jobs:
+            scheduler.enqueue(job.id)
+            dispatched += 1
+    finally:
+        db.close()
+        engine.dispose()
+
+    logger.info(
+        "Batch worker dispatched %d jobs. Waiting for completion.", dispatched
+    )
+    scheduler.shutdown(wait=True)
+    logger.info("Batch worker finished.")
+    return dispatched

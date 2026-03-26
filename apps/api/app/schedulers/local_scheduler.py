@@ -8,6 +8,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.config import settings
 from app.models.job import Job
 from app.runners.local_runner import LocalRunner
 from app.schedulers.base import BaseScheduler
@@ -58,11 +59,7 @@ class LocalScheduler(BaseScheduler):
         future.add_done_callback(lambda f, jid=job_id: self._on_complete(jid, f))
 
     def poll(self) -> None:
-        """Scan for pending jobs and enqueue them.
-
-        Picks up jobs in ``pending`` status (oldest first) and dispatches
-        them, limited to the number of free worker slots.
-        """
+        """Scan for pending jobs, enqueue them, then auto-retry failures."""
         db: Session = self._session_factory()
         try:
             with self._lock:
@@ -91,6 +88,8 @@ class LocalScheduler(BaseScheduler):
         finally:
             db.close()
 
+        self._auto_retry()
+
     def heartbeat(self) -> dict:
         """Return scheduler status metrics."""
         with self._lock:
@@ -110,6 +109,61 @@ class LocalScheduler(BaseScheduler):
         logger.info("Shutting down local scheduler (wait=%s).", wait)
         self._executor.shutdown(wait=wait)
         self._engine.dispose()
+
+    # ------------------------------------------------------------------
+    # Auto-retry
+    # ------------------------------------------------------------------
+
+    def _auto_retry(self) -> None:
+        """Re-enqueue recently failed jobs that haven't exceeded max retries.
+
+        After scheduling a retry the original job's ``retry_count`` is set to
+        ``settings.max_retries`` so it is not picked up again on subsequent
+        poll cycles. The newly created retry job starts with ``retry_count=0``
+        and can itself be retried up to ``max_retries`` times if it fails.
+        """
+        db: Session = self._session_factory()
+        try:
+            retryable = (
+                db.query(Job)
+                .filter(
+                    Job.status.in_(["failed", "timed_out"]),
+                    Job.retry_count < settings.max_retries,
+                )
+                .order_by(Job.finished_at.asc())
+                .limit(self._max_workers)
+                .all()
+            )
+            for job in retryable:
+                logger.info(
+                    "Auto-retrying job %s (attempt %d/%d).",
+                    job.public_id,
+                    job.retry_count + 1,
+                    settings.max_retries,
+                )
+                try:
+                    from app.services.job_service import retry_job
+
+                    new_job = retry_job(db, job.public_id)
+                    # Exhaust the original's retry budget so it is not picked
+                    # up again by future poll cycles.  The new retry job has
+                    # its own budget starting from 0.
+                    db.refresh(job)
+                    job.retry_count = settings.max_retries
+                    db.commit()
+                    self.enqueue(new_job.id)
+                except Exception:
+                    logger.exception(
+                        "Failed to auto-retry job %s.", job.public_id
+                    )
+        except Exception:
+            logger.exception("Error during auto-retry scan.")
+        finally:
+            db.close()
+
+    # ------------------------------------------------------------------
+    # Internal
+    # ------------------------------------------------------------------
 
     def _on_complete(self, job_id: str, future: Future) -> None:
         """Callback invoked when a job's future completes."""

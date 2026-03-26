@@ -3,23 +3,32 @@
 from __future__ import annotations
 
 import logging
+import os
+import platform
+import queue
 import socket
 import subprocess
+import threading
 from abc import ABC, abstractmethod
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.config import settings
+from app.core.errors import DomainValidationError
 from app.models.job import Job, JobInput
 from app.models.tool import Tool
 from app.services import artifact_service, log_service
-from app.services.job_service import transition_status
+from app.services.job_service import record_result, transition_status
 
 logger = logging.getLogger(__name__)
 
-# Maximum bytes to read per log chunk from stdout/stderr
 _LOG_CHUNK_SIZE = 4096
+
+# Minimal safe environment keys allowed to pass through to subprocesses
+_SAFE_ENV_KEYS = {"PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP"}
 
 
 class BaseRunner(ABC):
@@ -35,7 +44,7 @@ class BaseRunner(ABC):
         ...
 
     @abstractmethod
-    def render_command(self, tool: Tool, job_input: JobInput) -> list[str]:
+    def render_command(self, tool: Tool, job_input: JobInput | None) -> list[str]:
         """Build the command-line argument list for execution."""
         ...
 
@@ -49,6 +58,65 @@ class BaseRunner(ABC):
         """Gather output artifact file paths from the working directory."""
         ...
 
+    # ------------------------------------------------------------------
+    # Security helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _sanitize_env(workdir: Path | None = None) -> dict[str, str]:
+        """Build a minimal environment dict for subprocess execution.
+
+        Only propagates safe, non-secret variables from the host
+        environment.  The subprocess inherits a restricted PATH and
+        TMPDIR pointing into the working directory when available.
+        """
+        env: dict[str, str] = {}
+        for key in _SAFE_ENV_KEYS:
+            val = os.environ.get(key)
+            if val is not None:
+                env[key] = val
+
+        # Ensure a PATH always exists
+        if "PATH" not in env:
+            env["PATH"] = "/usr/local/bin:/usr/bin:/bin"
+
+        # Point TMPDIR into the workdir so scratch files stay contained
+        if workdir is not None:
+            tmp = workdir / "tmp"
+            tmp.mkdir(exist_ok=True)
+            env["TMPDIR"] = str(tmp)
+
+        return env
+
+    @staticmethod
+    def _make_preexec(timeout_seconds: int | None = None) -> object:
+        """Return a preexec_fn that sets resource limits on Linux.
+
+        On non-Linux platforms returns *None* (no-op).
+        """
+        if platform.system() != "Linux":
+            return None
+
+        def _set_limits() -> None:
+            import resource
+
+            # CPU time limit — soft = timeout, hard = timeout + 60s grace
+            if timeout_seconds and timeout_seconds > 0:
+                hard = timeout_seconds + 60
+                resource.setrlimit(
+                    resource.RLIMIT_CPU, (timeout_seconds, hard)
+                )
+
+            # Address-space limit — 4 GiB
+            _4GB = 4 * 1024 * 1024 * 1024
+            resource.setrlimit(resource.RLIMIT_AS, (_4GB, _4GB))
+
+        return _set_limits
+
+    # ------------------------------------------------------------------
+    # Template method
+    # ------------------------------------------------------------------
+
     def run(self, job_id: str, db_url: str) -> None:  # noqa: C901
         """Template method: execute a job through its full lifecycle.
 
@@ -57,11 +125,14 @@ class BaseRunner(ABC):
         3. Transition to ``running``
         4. Prepare working directory
         5. Render command
-        6. Execute subprocess with timeout
-        7. Capture stdout/stderr as log chunks
+        6. Execute subprocess with timeout, sanitized env, and rlimits
+        7. Collect stdout/stderr via a thread-safe queue; write to DB on the
+           main thread after both reader threads complete
         8. Check exit code
-        9. Collect and register artifacts
-        10. Transition to ``succeeded`` or ``failed``
+        9. Transition to ``succeeded`` or ``failed`` *first*, then persist
+           JobResult — if the transition is blocked (e.g., concurrent cancel)
+           result persistence is skipped to avoid inconsistent state
+        10. Collect and register artifacts on success
         """
         engine = create_engine(db_url, pool_pre_ping=True)
         session_factory = sessionmaker(bind=engine)
@@ -75,21 +146,25 @@ class BaseRunner(ABC):
 
             tool = db.query(Tool).filter(Tool.id == job.tool_id).first()
             if tool is None:
-                logger.error("Tool %s not found for job %s.", job.tool_id, job_id)
+                logger.error(
+                    "Tool %s not found for job %s.", job.tool_id, job_id
+                )
                 return
 
             hostname = socket.gethostname()
 
-            # Transition: pending/queued -> running
+            # Transition: pending/queued → running (idempotent-safe)
             try:
                 transition_status(
-                    db,
-                    job.id,
-                    "running",
-                    runner_host=hostname,
+                    db, job.id, "running", runner_host=hostname
                 )
-            except Exception:
-                logger.exception("Failed to transition job %s to running.", job_id)
+            except DomainValidationError:
+                logger.warning(
+                    "Job %s could not transition to running "
+                    "(current status: %s) — skipping.",
+                    job_id,
+                    job.status,
+                )
                 return
 
             # Prepare workdir
@@ -97,17 +172,51 @@ class BaseRunner(ABC):
             job.working_directory = str(workdir)
             db.commit()
 
-            # Get the first input (primary input for the job)
-            job_input = db.query(JobInput).filter(JobInput.job_id == job.id).first()
+            # Get primary input
+            job_input = (
+                db.query(JobInput)
+                .filter(JobInput.job_id == job.id)
+                .first()
+            )
 
             # Render command
             cmd = self.render_command(tool, job_input)
-            logger.info("Executing command for job %s: %s", job.public_id, cmd)
+            logger.info(
+                "Executing command for job %s: %s", job.public_id, cmd
+            )
 
-            # Execute subprocess
-            timeout = job.timeout_seconds or 3600
+            # Subprocess execution
+            timeout = job.timeout_seconds or settings.default_job_timeout
+            env = self._sanitize_env(workdir)
+            preexec = self._make_preexec(timeout)
+
+            # Thread-safe queue collects (stream_type, content) tuples from
+            # reader threads; the main thread drains it after join.
+            log_queue: queue.Queue[tuple[str, str]] = queue.Queue()
+            threads: list[threading.Thread] = []
+
+            def _stream(pipe, stream_type: str) -> None:
+                while True:
+                    chunk = pipe.read(_LOG_CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    log_queue.put(
+                        (stream_type, chunk.decode("utf-8", errors="replace"))
+                    )
+
+            def _flush_log_queue() -> None:
+                """Drain the log queue and write chunks to DB (main thread)."""
+                while True:
+                    try:
+                        stream_type, content = log_queue.get_nowait()
+                        log_service.append_log(db, job.id, stream_type, content)
+                    except queue.Empty:
+                        break
+
             exit_code: int | None = None
             failure_reason: str | None = None
+            started = datetime.now(UTC)
+            proc: subprocess.Popen | None = None
 
             try:
                 proc = subprocess.Popen(
@@ -115,81 +224,164 @@ class BaseRunner(ABC):
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     cwd=str(workdir),
+                    env=env,
+                    preexec_fn=preexec,
                 )
 
-                # Stream stdout
-                if proc.stdout:
-                    while True:
-                        chunk = proc.stdout.read(_LOG_CHUNK_SIZE)
-                        if not chunk:
-                            break
-                        log_service.append_log(
-                            db, job.id, "stdout",
-                            chunk.decode("utf-8", errors="replace"),
-                        )
+                # Seashells session URL (stored even if streaming fails)
+                if settings.seashells_enabled and proc.pid:
+                    url = f"{settings.seashells_url}/s/{job.public_id}"
+                    job.seashells_session_url = url
+                    db.commit()
 
-                # Stream stderr
+                # Start non-daemon reader threads — they push chunks into the
+                # shared queue; no DB access from these threads.
+                if proc.stdout:
+                    t = threading.Thread(
+                        target=_stream, args=(proc.stdout, "stdout")
+                    )
+                    t.start()
+                    threads.append(t)
+
                 if proc.stderr:
-                    while True:
-                        chunk = proc.stderr.read(_LOG_CHUNK_SIZE)
-                        if not chunk:
-                            break
-                        log_service.append_log(
-                            db, job.id, "stderr",
-                            chunk.decode("utf-8", errors="replace"),
-                        )
+                    t = threading.Thread(
+                        target=_stream, args=(proc.stderr, "stderr")
+                    )
+                    t.start()
+                    threads.append(t)
 
                 exit_code = proc.wait(timeout=timeout)
+
+                # Process exited — pipes are closed so threads will finish.
+                for t in threads:
+                    t.join()
+
+                # Write all collected log chunks serially on the main thread.
+                _flush_log_queue()
 
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
+                # Pipes are now closed; join threads so all chunks are captured.
+                for t in threads:
+                    t.join()
+                _flush_log_queue()
                 failure_reason = f"Process timed out after {timeout}s."
                 logger.warning("Job %s timed out.", job.public_id)
-                transition_status(
+                elapsed = (datetime.now(UTC) - started).total_seconds()
+                # Transition first; skip result if transition is blocked.
+                try:
+                    transition_status(
+                        db,
+                        job.id,
+                        "timed_out",
+                        exit_code=-1,
+                        failure_reason=failure_reason,
+                    )
+                except DomainValidationError:
+                    logger.warning(
+                        "Job %s could not transition to timed_out — skipping.",
+                        job.public_id,
+                    )
+                    return
+                record_result(
                     db,
                     job.id,
-                    "timed_out",
-                    exit_code=-1,
-                    failure_reason=failure_reason,
+                    success=False,
+                    summary={"reason": "timeout", "timeout": timeout},
+                    metrics={"wall_time_s": round(elapsed, 2)},
                 )
                 return
 
             except OSError as exc:
                 failure_reason = f"Failed to start process: {exc}"
-                logger.error("Job %s process error: %s", job.public_id, exc)
-                transition_status(
+                logger.error(
+                    "Job %s process error: %s", job.public_id, exc
+                )
+                for t in threads:
+                    t.join()
+                _flush_log_queue()
+                try:
+                    transition_status(
+                        db,
+                        job.id,
+                        "failed",
+                        exit_code=-1,
+                        failure_reason=failure_reason,
+                    )
+                except DomainValidationError:
+                    logger.warning(
+                        "Job %s could not transition to failed — skipping.",
+                        job.public_id,
+                    )
+                    return
+                record_result(
                     db,
                     job.id,
-                    "failed",
-                    exit_code=-1,
-                    failure_reason=failure_reason,
+                    success=False,
+                    summary={"reason": "os_error", "error": str(exc)},
                 )
                 return
 
-            # Determine outcome
+            elapsed = (datetime.now(UTC) - started).total_seconds()
+
+            # Determine outcome — transition first, persist result only on
+            # success so a concurrent cancel cannot produce a contradictory
+            # JobResult.
             if exit_code == 0:
-                # Collect artifacts
                 artifact_paths = self.collect_artifacts(job, workdir)
-                for i, artifact_path in enumerate(artifact_paths):
+                for i, ap in enumerate(artifact_paths):
                     artifact_service.register_artifact(
                         db=db,
                         job_id=job.id,
-                        file_path=artifact_path,
+                        file_path=ap,
                         category="output",
-                        logical_name=artifact_path.name,
+                        logical_name=ap.name,
                         is_primary=(i == 0),
                     )
 
-                transition_status(db, job.id, "succeeded", exit_code=exit_code)
-            else:
-                failure_reason = f"Process exited with code {exit_code}."
-                transition_status(
+                try:
+                    transition_status(
+                        db, job.id, "succeeded", exit_code=exit_code
+                    )
+                except DomainValidationError:
+                    logger.warning(
+                        "Job %s could not transition to succeeded — skipping.",
+                        job.public_id,
+                    )
+                    return
+                record_result(
                     db,
                     job.id,
-                    "failed",
-                    exit_code=exit_code,
-                    failure_reason=failure_reason,
+                    success=True,
+                    summary={"artifacts_collected": len(artifact_paths)},
+                    metrics={"wall_time_s": round(elapsed, 2)},
+                )
+            else:
+                failure_reason = f"Process exited with code {exit_code}."
+                try:
+                    transition_status(
+                        db,
+                        job.id,
+                        "failed",
+                        exit_code=exit_code,
+                        failure_reason=failure_reason,
+                    )
+                except DomainValidationError:
+                    logger.warning(
+                        "Job %s could not transition to failed — skipping.",
+                        job.public_id,
+                    )
+                    return
+                record_result(
+                    db,
+                    job.id,
+                    success=False,
+                    summary={"reason": "non_zero_exit"},
+                    metrics={
+                        "wall_time_s": round(elapsed, 2),
+                        "exit_code": exit_code,
+                    },
                 )
 
         except Exception:
@@ -203,7 +395,9 @@ class BaseRunner(ABC):
                     failure_reason="Unexpected runner error.",
                 )
             except Exception:
-                logger.exception("Could not mark job %s as failed.", job_id)
+                logger.exception(
+                    "Could not mark job %s as failed.", job_id
+                )
         finally:
             db.close()
             engine.dispose()
