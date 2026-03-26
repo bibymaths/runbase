@@ -13,7 +13,7 @@ async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  getTools: (page = 1, pageSize = 20) => fetchApi<unknown>(`/tools?page=${page}&page_size=${pageSize}`),
+  getTools: (page = 1, pageSize = 20) => fetchApi<unknown>(`/tools?page=${page}&per_page=${pageSize}`),
   getTool: (slug: string) => fetchApi<unknown>(`/tools/${slug}`),
   getToolVersions: (slug: string) => fetchApi<unknown>(`/tools/${slug}/versions`),
   getJobs: (params?: Record<string, string>) => { const qs = params ? new URLSearchParams(params).toString() : ''; return fetchApi<unknown>(`/jobs${qs ? '?' + qs : ''}`); },

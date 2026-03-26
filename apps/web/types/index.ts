@@ -41,5 +41,5 @@ export interface JobLog { id: string; job_id: string; stream_type: 'stdout' | 's
 export interface JobResult { id: string; job_id: string; summary_json: Record<string, unknown> | null; metrics_json: Record<string, unknown> | null; result_json: Record<string, unknown> | null; completed_successfully: boolean; created_at: string; }
 export interface Artifact { id: string; job_id: string; category: string | null; logical_name: string; file_name: string; mime_type: string | null; size_bytes: number; is_primary: boolean; created_at: string; }
 export interface UserPreference { theme: 'light' | 'dark' | 'system'; accent_color: string; particles_enabled: boolean; }
-export interface PageMeta { total: number; page: number; page_size: number; total_pages: number; }
+export interface PageMeta { total: number; page: number; per_page: number; total_pages: number; }
 export interface PageResponse<T> { items: T[]; meta: PageMeta; }
