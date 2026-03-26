@@ -1,145 +1,79 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useJobs } from "@/hooks/use-jobs";
-import { DataTable } from "@/components/ui/data-table";
-import { Pagination } from "@/components/ui/pagination";
-import type { ColumnDef } from "@tanstack/react-table";
-import type { Job } from "@/types";
-import { JobSubmitForm } from "@/components/shells/job-shell";
-import { FilterButton } from "@/components/ui/filter-button";
-
-const JOB_TYPES = ["global", "local", "lcs"];
-const JOB_STATUSES = ["pending", "running", "completed", "failed"];
+import type { Job, PageResponse } from "@/types";
 
 const STATUS_COLORS: Record<string, string> = {
-  completed: "text-emerald-600",
-  failed: "text-red-400",
-  running: "text-blue-500",
-  pending: "text-gray-400",
+  pending: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
+  queued: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
+  running: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  succeeded: "bg-accent-100 text-accent-800 dark:bg-accent-900 dark:text-accent-200",
+  failed: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+  cancelled: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
+  timed_out: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
 };
 
-const columns: ColumnDef<Job>[] = [
-  {
-    accessorKey: "id",
-    header: "Job ID",
-    cell: ({ row, getValue }) => (
-      <Link
-        href={`/jobs/${row.original.id}`}
-        className="font-mono text-xs text-accent-600 hover:underline"
-      >
-        {(getValue() as string).slice(0, 8)}…
-      </Link>
-    ),
-  },
-  { accessorKey: "job_type", header: "Type" },
-  {
-    accessorKey: "status",
-    header: "Status",
-    cell: ({ getValue }) => {
-      const status = getValue() as string;
-      return (
-        <span className={`text-xs font-medium ${STATUS_COLORS[status] ?? "text-gray-500"}`}>
-          {status}
-        </span>
-      );
-    },
-  },
-  {
-    accessorKey: "created_at",
-    header: "Created",
-    cell: ({ getValue }) => new Date(getValue() as string).toLocaleString(),
-  },
-];
-
 export default function JobsPage() {
-  const [page, setPage] = useState(1);
-  const [jobType, setJobType] = useState<string | undefined>();
-  const [status, setStatus] = useState<string | undefined>();
-
-  const { data, isLoading, error } = useJobs({
-    job_type: jobType,
-    status,
-    page,
-  });
-
-  function handleJobType(v: string | undefined) {
-    setJobType(v);
-    setPage(1);
-  }
-
-  function handleStatus(v: string | undefined) {
-    setStatus(v);
-    setPage(1);
-  }
+  const { data, isLoading, error } = useJobs();
+  const page = data as PageResponse<Job> | undefined;
 
   return (
-    <div className="flex gap-12">
-      {/* Filter sidebar */}
-      <aside className="w-40 shrink-0 pt-0.5 space-y-7">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-3">
-            Type
-          </p>
-          <div className="space-y-0.5">
-            <FilterButton active={!jobType} onClick={() => handleJobType(undefined)}>
-              All
-            </FilterButton>
-            {JOB_TYPES.map((t) => (
-              <FilterButton key={t} active={jobType === t} onClick={() => handleJobType(t)}>
-                {t}
-              </FilterButton>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-3">
-            Status
-          </p>
-          <div className="space-y-0.5">
-            <FilterButton active={!status} onClick={() => handleStatus(undefined)}>
-              All
-            </FilterButton>
-            {JOB_STATUSES.map((s) => (
-              <FilterButton key={s} active={status === s} onClick={() => handleStatus(s)}>
-                {s}
-              </FilterButton>
-            ))}
-          </div>
-        </div>
-      </aside>
-
-      {/* Main content */}
-      <div className="flex-1 min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Alignment Jobs</h1>
-        <p className="mt-2 text-sm text-gray-400">
-          Submit sequences for global, local, or LCS alignment.
-        </p>
-
-        <div className="mt-10">
-          <JobSubmitForm />
-        </div>
-
-        <div className="mt-12">
-          <p className="text-xs font-medium uppercase tracking-widest text-gray-400 mb-5">
-            Recent Jobs
-          </p>
-          {isLoading && <p className="text-sm text-gray-300">Loading…</p>}
-          {error && <p className="text-sm text-red-400">Error loading jobs.</p>}
-          {data && (
-            <>
-              <DataTable columns={columns} data={data.items} />
-              <Pagination
-                page={data.meta.page}
-                pageSize={data.meta.page_size}
-                total={data.meta.total}
-                onPageChange={setPage}
-              />
-            </>
-          )}
-        </div>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold tracking-tight">Jobs</h1>
+        <Link
+          href="/jobs/new"
+          className="rounded-md bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 transition-colors"
+        >
+          New Job
+        </Link>
       </div>
+
+      {isLoading && <p className="text-sm text-[hsl(var(--muted-foreground))]">Loading…</p>}
+      {error && <p className="text-sm text-red-500">Error: {(error as Error).message}</p>}
+
+      {page && page.items.length === 0 && (
+        <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-12 text-center">
+          <p className="text-[hsl(var(--muted-foreground))]">No jobs yet.</p>
+          <Link href="/jobs/new" className="mt-2 inline-block text-sm text-accent-500 hover:underline">
+            Submit your first job →
+          </Link>
+        </div>
+      )}
+
+      {page && page.items.length > 0 && (
+        <div className="overflow-hidden rounded-lg border border-[hsl(var(--border))]">
+          <table className="w-full text-sm">
+            <thead className="bg-[hsl(var(--muted))]">
+              <tr>
+                <th className="px-4 py-3 text-left font-medium">ID</th>
+                <th className="px-4 py-3 text-left font-medium">Status</th>
+                <th className="px-4 py-3 text-left font-medium">Tool</th>
+                <th className="px-4 py-3 text-left font-medium">Created</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[hsl(var(--border))]">
+              {page.items.map((job: Job) => (
+                <tr key={job.id} className="hover:bg-[hsl(var(--muted))] transition-colors">
+                  <td className="px-4 py-3">
+                    <Link href={`/jobs/${job.public_id}`} className="font-mono text-accent-500 hover:underline">
+                      {job.public_id}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLORS[job.status] || ""}`}>
+                      {job.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-[hsl(var(--muted-foreground))]">{job.tool_id}</td>
+                  <td className="px-4 py-3 text-[hsl(var(--muted-foreground))]">{new Date(job.created_at).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
