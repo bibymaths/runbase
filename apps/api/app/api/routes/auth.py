@@ -12,7 +12,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/login", response_model=TokenResponse)
 def login(body: LoginRequest) -> TokenResponse:
-    # Stub: real implementation will validate credentials and issue JWT
+    # TODO: Replace with real credential validation + JWT before production.
+    # This stub exists only for local development and must not be deployed.
     return TokenResponse(access_token="stub-token-for-development")
 
 

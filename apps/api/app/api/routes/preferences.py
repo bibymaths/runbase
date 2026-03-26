@@ -11,7 +11,7 @@ from app.schemas.settings import UserPreferenceRead, UserPreferenceUpdate
 
 router = APIRouter(prefix="/preferences", tags=["preferences"])
 
-# Stub user id — in production, extract from auth token
+# TODO: Replace with real user extraction from auth token before production.
 _STUB_USER_ID = "00000000-0000-0000-0000-000000000000"
 
 

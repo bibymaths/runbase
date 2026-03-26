@@ -18,6 +18,8 @@ class UserRead(BaseModel):
 
 
 class UserCreate(BaseModel):
+    """Password must be hashed by the service layer before storage."""
+
     email: str
     password: str
     display_name: str | None = None

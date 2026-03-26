@@ -1,6 +1,6 @@
 -- ============================================================================
 -- AlgoCell — Computation-Job Platform Schema
--- PostgreSQL 16+
+-- PostgreSQL 15+
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";

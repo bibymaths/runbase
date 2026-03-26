@@ -11,7 +11,11 @@ from .base import Base
 
 
 def _short_id() -> str:
-    """Generate a 12-character public identifier."""
+    """Generate a 12-character hex public identifier (48-bit keyspace).
+
+    Sufficient for moderate job volumes; for very high throughput,
+    consider a collision-resistant library like nanoid.
+    """
     return uuid4().hex[:12]
 
 
