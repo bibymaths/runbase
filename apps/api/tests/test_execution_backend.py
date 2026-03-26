@@ -393,7 +393,7 @@ class TestWorkerCLI:
         """workers/__main__.py can be parsed without error."""
         import ast
 
-        path = Path("app/workers/__main__.py")
+        path = Path(__file__).resolve().parent.parent / "app" / "workers" / "__main__.py"
         source = path.read_text()
         # Should parse without syntax errors
         ast.parse(source)
