@@ -74,3 +74,14 @@ class SlurmAdapter(BaseScheduler):
             "account": self._account,
             "status": "stub — not connected to SLURM",
         }
+
+    def cancel(self, job_id: str) -> None:
+        """Cancel a SLURM job (stub)."""
+        cmd = f"scancel --name=algocell-{job_id}"
+        logger.info("[SLURM STUB] Would execute: %s", cmd)
+
+    def status(self, job_id: str) -> str | None:
+        """Query squeue for a job's status (stub)."""
+        cmd = f"squeue --name=algocell-{job_id} --format=%T --noheader"
+        logger.info("[SLURM STUB] Would execute: %s", cmd)
+        return None

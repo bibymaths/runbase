@@ -8,7 +8,7 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, DomainValidationError, NotFoundError
-from app.models.job import Job, JobEvent, JobInput
+from app.models.job import Job, JobEvent, JobInput, JobResult
 from app.models.tool import Tool
 
 # Valid status transitions: source -> set of allowed targets
@@ -153,6 +153,35 @@ def retry_job(db: Session, public_id: str) -> Job:
     return new_job
 
 
+def record_result(
+    db: Session,
+    job_id: str,
+    success: bool,
+    summary: dict | None = None,
+    metrics: dict | None = None,
+    result_data: dict | None = None,
+) -> JobResult:
+    """Create (or update) a :class:`JobResult` record for a job."""
+    result = db.query(JobResult).filter(JobResult.job_id == job_id).first()
+    if result is not None:
+        result.completed_successfully = success
+        result.summary_json = summary
+        result.metrics_json = metrics
+        result.result_json = result_data
+    else:
+        result = JobResult(
+            job_id=job_id,
+            completed_successfully=success,
+            summary_json=summary,
+            metrics_json=metrics,
+            result_json=result_data,
+        )
+        db.add(result)
+    db.commit()
+    db.refresh(result)
+    return result
+
+
 def get_job_detail(db: Session, public_id: str) -> Job | None:
     """Fetch a job by its public_id, or return None."""
     return db.query(Job).filter(Job.public_id == public_id).first()
@@ -175,6 +204,19 @@ def transition_status(
     job = db.query(Job).filter(Job.id == job_id).first()
     if job is None:
         raise NotFoundError("Job not found.")
+
+    # Idempotent: if already in the target status, return as-is.
+    if job.status == new_status:
+        event = JobEvent(
+            job_id=job.id,
+            level="info",
+            event_type=f"job.{new_status}.noop",
+            message=f"Idempotent no-op: job already in '{new_status}'.",
+        )
+        db.add(event)
+        db.commit()
+        db.refresh(job)
+        return job
 
     allowed = _VALID_TRANSITIONS.get(job.status, set())
     if new_status not in allowed:

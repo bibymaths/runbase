@@ -1,5 +1,13 @@
-"""Runner abstractions — local, batch, and SLURM execution backends.
+"""Runner abstractions — local, batch, and SLURM execution backends."""
 
-This package will contain runner implementations that execute tool commands
-in various environments (local subprocess, cloud batch, SLURM cluster).
-"""
+from app.runners.base import BaseRunner
+from app.runners.local_runner import LocalRunner
+from app.runners.registry import get_runner, list_runners, register_runner
+
+__all__ = [
+    "BaseRunner",
+    "LocalRunner",
+    "get_runner",
+    "list_runners",
+    "register_runner",
+]
