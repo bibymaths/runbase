@@ -1,6 +1,6 @@
-# @bioplat/ui
+# @algocell/ui
 
-Shared UI component library for the BioPlat frontend.
+Shared UI component library for the AlgoCell frontend.
 
 Currently the components live in `apps/web/components/` for simplicity.
 
