@@ -10,6 +10,7 @@ class AlgoCellError(Exception):
     """Base exception for all application-specific errors."""
 
     status_code: int = 500
+    code: str = "internal_error"
     detail: str = "An unexpected error occurred."
 
     def __init__(self, detail: str | None = None) -> None:
@@ -19,33 +20,50 @@ class AlgoCellError(Exception):
 
 class NotFoundError(AlgoCellError):
     status_code = 404
+    code = "not_found"
     detail = "Resource not found."
 
 
 class DomainValidationError(AlgoCellError):
     status_code = 422
+    code = "validation_error"
     detail = "Validation failed."
 
 
 class ConflictError(AlgoCellError):
     status_code = 409
+    code = "conflict"
     detail = "Conflict with existing resource."
 
 
 class StorageError(AlgoCellError):
     status_code = 500
+    code = "storage_error"
     detail = "Storage operation failed."
 
 
 class ServiceUnavailableError(AlgoCellError):
     status_code = 503
+    code = "service_unavailable"
     detail = "Service temporarily unavailable."
+
+
+class AuthenticationError(AlgoCellError):
+    status_code = 401
+    code = "authentication_error"
+    detail = "Authentication required."
+
+
+class AuthorizationError(AlgoCellError):
+    status_code = 403
+    code = "authorization_error"
+    detail = "Insufficient permissions."
 
 
 def _algocell_error_handler(request: Request, exc: AlgoCellError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
-        content={"detail": exc.detail},
+        content={"code": exc.code, "detail": exc.detail},
     )
 
 
