@@ -100,6 +100,29 @@ class PythonSubmoduleRunner(BaseRunner):
     # ------------------------------------------------------------------
 
     @staticmethod
+    def validate_config(tool: Tool) -> list[str]:
+        """Validate that *tool* has a complete configuration for this runner.
+
+        Returns a list of human-readable problem strings.  An empty list
+        means the configuration is valid.
+
+        Parameters
+        ----------
+        tool:
+            The :class:`~app.models.tool.Tool` instance to validate.
+        """
+        problems: list[str] = []
+        if not tool.source_reference:
+            problems.append(
+                "source_reference is required for python/submodule tools"
+            )
+        if not tool.default_command_template and not tool.entrypoint:
+            problems.append(
+                "either default_command_template or entrypoint must be set"
+            )
+        return problems
+
+    @staticmethod
     def ensure_installed(tool: Tool) -> None:
         """Run ``pip install -e .`` in the tool's source directory if needed."""
         if not tool.source_reference:

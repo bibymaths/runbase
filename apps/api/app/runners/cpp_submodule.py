@@ -100,6 +100,29 @@ class CppSubmoduleRunner(BaseRunner):
     # ------------------------------------------------------------------
 
     @staticmethod
+    def validate_config(tool: Tool) -> list[str]:
+        """Validate that *tool* has a complete configuration for this runner.
+
+        Returns a list of human-readable problem strings.  An empty list
+        means the configuration is valid.
+
+        Parameters
+        ----------
+        tool:
+            The :class:`~app.models.tool.Tool` instance to validate.
+        """
+        problems: list[str] = []
+        if not tool.source_reference:
+            problems.append(
+                "source_reference is required for cpp/submodule tools"
+            )
+        if not tool.executable_path:
+            problems.append(
+                "executable_path is required for cpp/submodule tools"
+            )
+        return problems
+
+    @staticmethod
     def _build(tool: Tool) -> None:
         """Run a CMake build in the tool's source directory."""
         if not tool.source_reference:
