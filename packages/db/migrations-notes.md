@@ -1,4 +1,4 @@
-# Database Migration Notes
+# Database Migration Notes — AlgoCell
 
 ## Current state
 
@@ -6,11 +6,11 @@ Schema is defined in `schema.sql`. The ORM matches this schema via SQLAlchemy 2.
 
 ## How to apply the schema
 
-### Option A — via the seeder (creates tables automatically)
+### Option A — via Docker init script
 
 ```bash
-cd apps/api
-python -m app.seed.seed
+cd infra
+docker compose up -d   # schema.sql is mounted as an init script
 ```
 
 ### Option B — via Alembic migrations
@@ -26,19 +26,18 @@ alembic upgrade head
 ### Option C — raw SQL
 
 ```bash
-psql -U bioplatform -d bioplatform -f packages/db/schema.sql
+psql -U algocell -d algocell -f packages/db/schema.sql
 ```
 
 ## Notes on extensions
 
 - `uuid-ossp` is required for `uuid_generate_v4()`.
-- `pg_trgm` is used for the `gin_trgm_ops` index on `studies.name`. Enable with: `CREATE EXTENSION IF NOT EXISTS pg_trgm;`
-- Timescale is **not** required. The schema is compatible with standard PostgreSQL.
-- `ptm_measurements`, `expression_measurements` are natural candidates for Timescale hypertables if time-based partitioning is desired.
+- `pg_trgm` is available for future full-text / trigram search indexes.
 
 ## Design decisions
 
 - UUIDs throughout for safe distributed ID generation.
-- `jobs`, `peptides`, `ptm_sites` etc. use VARCHAR(36) primary keys to accept UUID strings directly from application layer without casting overhead.
-- `jsonb` is used only for `samples.metadata` and `provenance.detail` — truly open-ended extensibility slots.
-- All timestamps use `TIMESTAMPTZ` for timezone safety.
+- `jobs` use a 12-char `public_id` for URL-friendly references.
+- SQLAlchemy models use `String(36)` for UUID columns and `JSON` (not `JSONB`) to stay SQLite-compatible in tests.
+- All timestamps use `TIMESTAMPTZ` in PostgreSQL for timezone safety.
+- CHECK constraints enforce valid enum values at the database level.

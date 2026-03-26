@@ -1,4 +1,4 @@
-"""FastAPI application factory."""
+"""AlgoCell API — FastAPI application factory."""
 
 from pathlib import Path
 
@@ -6,13 +6,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import data, health, jobs, proteins, search, studies
+from app.api.routes import admin, artifacts, auth, health, jobs, preferences, tools
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 
 app = FastAPI(
-    title=settings.app_name,
-    description="Bioinformatics platform API — PTM, RNA-seq, alignment jobs.",
+    title="AlgoCell API",
+    description="Computation-job platform for scientific algorithms.",
     version="0.1.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -29,13 +29,14 @@ app.add_middleware(
 register_exception_handlers(app)
 
 app.include_router(health.router)
-app.include_router(studies.router)
-app.include_router(data.router)
-app.include_router(proteins.router)
+app.include_router(auth.router)
+app.include_router(tools.router)
 app.include_router(jobs.router)
-app.include_router(search.router)
+app.include_router(artifacts.router)
+app.include_router(admin.router)
+app.include_router(preferences.router)
 
-# Serve locally stored files for download
-storage_path = Path(settings.storage_local_root)
+# Serve locally stored artifact files
+storage_path = Path(settings.artifact_storage_root)
 storage_path.mkdir(parents=True, exist_ok=True)
 app.mount("/files", StaticFiles(directory=str(storage_path)), name="files")

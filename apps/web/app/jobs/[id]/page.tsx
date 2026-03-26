@@ -1,87 +1,142 @@
 "use client";
 
-import { use } from "react";
-import { useJob } from "@/hooks/use-jobs";
-import { RecordShell } from "@/components/shells/record-shell";
-import { API_BASE } from "@/lib/api";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useJob, useJobLogs, useJobArtifacts, useJobEvents, useCancelJob, useRetryJob } from "@/hooks/use-jobs";
+import type { Job, JobLog, Artifact, JobEvent } from "@/types";
+import { api } from "@/lib/api";
 
-export default function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  const { data: job, isLoading, error } = useJob(id);
+const STATUS_COLORS: Record<string, string> = {
+  pending: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
+  queued: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
+  running: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  succeeded: "bg-accent-100 text-accent-800 dark:bg-accent-900 dark:text-accent-200",
+  failed: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+  cancelled: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
+  timed_out: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+};
 
-  if (isLoading) return <p className="text-sm text-gray-300">Loading…</p>;
-  if (error || !job) return <p className="text-sm text-red-400">Job not found.</p>;
+export default function JobDetailPage() {
+  const params = useParams();
+  const publicId = params.id as string;
+  const { data: job, isLoading } = useJob(publicId);
+  const { data: logsData } = useJobLogs(publicId);
+  const { data: artifactsData } = useJobArtifacts(publicId);
+  const { data: eventsData } = useJobEvents(publicId);
+  const cancelMut = useCancelJob();
+  const retryMut = useRetryJob();
 
-  const facts = [
-    { label: "Type", value: job.job_type },
-    { label: "Status", value: job.status },
-    { label: "Created", value: new Date(job.created_at).toLocaleString() },
-  ];
+  const j = job as Job | undefined;
+  const logs = (logsData as JobLog[]) || [];
+  const artifacts = (artifactsData as Artifact[]) || [];
+  const events = (eventsData as JobEvent[]) || [];
+
+  if (isLoading) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Loading…</p>;
+  if (!j) return <p className="text-sm text-red-500">Job not found.</p>;
+
+  const canCancel = ["pending", "queued", "running"].includes(j.status);
+  const canRetry = ["failed", "cancelled", "timed_out"].includes(j.status);
 
   return (
-    <RecordShell
-      title={`Job ${job.id.slice(0, 8)}…`}
-      subtitle={`${job.job_type} alignment`}
-      facts={facts}
-      tabs={[
-        {
-          label: "Logs",
-          content: (
-            <div className="rounded-md bg-gray-950 p-5 font-mono text-xs text-gray-300 overflow-auto max-h-96 scrollbar-thin leading-relaxed">
-              {job.logs?.length ? (
-                job.logs.map((log, i) => (
-                  <div key={i} className="mb-1.5">
-                    <span className="text-gray-600 select-none">[{log.level}] </span>
-                    {log.message}
-                  </div>
-                ))
-              ) : (
-                <span className="text-gray-600">No logs available.</span>
-              )}
-            </div>
-          ),
-        },
-        {
-          label: "Outputs",
-          content: (
-            <div className="divide-y divide-gray-50 border border-gray-100 rounded-md overflow-hidden">
-              {job.outputs?.length ? (
-                job.outputs.map((out) => (
-                  <div key={out.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-gray-50/60 transition-colors">
-                    <span className="text-sm text-gray-700">{out.filename}</span>
-                    <a
-                      href={`${API_BASE}/files/${out.storage_path}`}
-                      download
-                      className="text-xs font-medium text-accent-600 hover:underline"
-                    >
-                      Download
-                    </a>
-                  </div>
-                ))
-              ) : (
-                <div className="px-5 py-8 text-center text-sm text-gray-300">No outputs.</div>
-              )}
-            </div>
-          ),
-        },
-        {
-          label: "Parameters",
-          content: (
-            <dl className="divide-y divide-gray-50 border border-gray-100 rounded-md overflow-hidden">
-              {job.params?.length ? (
-                job.params.map((p) => (
-                  <div key={p.key} className="flex items-baseline justify-between px-5 py-3">
-                    <dt className="text-xs font-medium text-gray-400 uppercase tracking-wide w-40 shrink-0">{p.key}</dt>
-                    <dd className="text-sm text-gray-900 text-right">{p.value}</dd>
-                  </div>
-                ))
-              ) : (
-                <div className="px-5 py-8 text-center text-sm text-gray-300">No parameters.</div>
-              )}
-            </dl>
-          ),
-        },
-      ]}
-    />
+    <div className="space-y-8">
+      <div className="flex items-center gap-4">
+        <Link href="/jobs" className="text-sm text-[hsl(var(--muted-foreground))] hover:text-accent-500">← Jobs</Link>
+        <h1 className="text-2xl font-bold font-mono">{j.public_id}</h1>
+        <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_COLORS[j.status] || ""}`}>{j.status}</span>
+        {canCancel && (
+          <button onClick={() => cancelMut.mutate(publicId)} className="ml-auto rounded-md border border-red-300 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950">
+            Cancel
+          </button>
+        )}
+        {canRetry && (
+          <button onClick={() => retryMut.mutate(publicId)} className="ml-auto rounded-md bg-accent-500 px-3 py-1.5 text-xs text-white hover:bg-accent-600">
+            Retry
+          </button>
+        )}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[
+          ["Created", j.created_at ? new Date(j.created_at).toLocaleString() : "—"],
+          ["Started", j.started_at ? new Date(j.started_at).toLocaleString() : "—"],
+          ["Finished", j.finished_at ? new Date(j.finished_at).toLocaleString() : "—"],
+          ["Exit Code", j.exit_code ?? "—"],
+          ["Retry Count", j.retry_count],
+          ["Runner", j.runner_host || "—"],
+        ].map(([label, val]) => (
+          <div key={String(label)} className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+            <p className="text-xs text-[hsl(var(--muted-foreground))]">{String(label)}</p>
+            <p className="mt-1 text-sm font-medium">{String(val)}</p>
+          </div>
+        ))}
+      </div>
+
+      {j.failure_reason && (
+        <div className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-950 dark:border-red-800 p-4">
+          <p className="text-sm text-red-700 dark:text-red-300">{j.failure_reason}</p>
+        </div>
+      )}
+
+      {j.seashells_session_url && (
+        <section>
+          <h2 className="text-lg font-semibold mb-2">Live Console</h2>
+          <iframe src={j.seashells_session_url} className="w-full h-80 rounded-lg border border-[hsl(var(--border))] bg-gray-900" title="Live console" />
+        </section>
+      )}
+
+      <section>
+        <h2 className="text-lg font-semibold mb-2">Logs</h2>
+        {logs.length === 0 ? (
+          <p className="text-sm text-[hsl(var(--muted-foreground))]">No logs available.</p>
+        ) : (
+          <div className="rounded-lg border border-[hsl(var(--border))] bg-gray-950 p-4 font-mono text-xs text-green-400 max-h-96 overflow-y-auto space-y-0.5">
+            {logs.map((l: JobLog) => (
+              <div key={l.id} className={l.stream_type === "stderr" ? "text-red-400" : ""}>
+                <span className="text-gray-600 mr-2">[{l.stream_type}:{l.chunk_index}]</span>
+                {l.content}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold mb-2">Artifacts</h2>
+        {artifacts.length === 0 ? (
+          <p className="text-sm text-[hsl(var(--muted-foreground))]">No artifacts.</p>
+        ) : (
+          <div className="space-y-2">
+            {artifacts.map((a: Artifact) => (
+              <div key={a.id} className="flex items-center justify-between rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
+                <div>
+                  <p className="text-sm font-medium">{a.file_name}</p>
+                  <p className="text-xs text-[hsl(var(--muted-foreground))]">{a.mime_type} · {(a.size_bytes / 1024).toFixed(1)} KB</p>
+                </div>
+                <a href={api.artifactDownloadUrl(a.id)} className="rounded-md bg-accent-500 px-3 py-1.5 text-xs text-white hover:bg-accent-600">
+                  Download
+                </a>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold mb-2">Events</h2>
+        {events.length === 0 ? (
+          <p className="text-sm text-[hsl(var(--muted-foreground))]">No events.</p>
+        ) : (
+          <div className="space-y-2">
+            {events.map((e: JobEvent) => (
+              <div key={e.id} className="flex gap-3 text-sm">
+                <span className="text-xs text-[hsl(var(--muted-foreground))] whitespace-nowrap">{new Date(e.created_at).toLocaleTimeString()}</span>
+                <span className="font-medium text-accent-500">{e.event_type}</span>
+                <span className="text-[hsl(var(--muted-foreground))]">{e.message}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

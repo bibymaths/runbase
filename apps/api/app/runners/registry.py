@@ -1,0 +1,81 @@
+"""Runner registry — maps (runtime_type, install_mode) to runner classes.
+
+Usage::
+
+    from app.runners.registry import get_runner
+
+    runner = get_runner("python", "submodule")
+    runner.execute(job_id, db_url)
+"""
+
+from __future__ import annotations
+
+from app.runners.base import BaseRunner
+from app.runners.cpp_binary import CppBinaryRunner
+from app.runners.cpp_submodule import CppSubmoduleRunner
+from app.runners.python_pypi import PythonPypiRunner
+from app.runners.python_submodule import PythonSubmoduleRunner
+
+# Canonical mapping of (runtime_type, install_mode) → runner class.
+_REGISTRY: dict[tuple[str, str], type[BaseRunner]] = {
+    ("python", "submodule"): PythonSubmoduleRunner,
+    ("python", "pypi"): PythonPypiRunner,
+    ("cpp", "submodule"): CppSubmoduleRunner,
+    ("cpp", "binary"): CppBinaryRunner,
+}
+
+
+class UnknownRunnerError(Exception):
+    """Raised when no runner is registered for the given combination."""
+
+
+def get_runner(runtime_type: str, install_mode: str) -> BaseRunner:
+    """Return an instantiated runner for the given *runtime_type* and *install_mode*.
+
+    Parameters
+    ----------
+    runtime_type:
+        The tool's runtime type (e.g. ``"python"``, ``"cpp"``).
+    install_mode:
+        The tool's installation mode (e.g. ``"submodule"``, ``"pypi"``, ``"binary"``).
+
+    Returns
+    -------
+    BaseRunner
+        A concrete runner instance ready to execute jobs.
+
+    Raises
+    ------
+    UnknownRunnerError
+        If the combination is not registered.
+    """
+    key = (runtime_type.lower(), install_mode.lower())
+    cls = _REGISTRY.get(key)
+    if cls is None:
+        raise UnknownRunnerError(
+            f"No runner registered for runtime_type={runtime_type!r}, "
+            f"install_mode={install_mode!r}. "
+            f"Available: {sorted(_REGISTRY.keys())}"
+        )
+    return cls()
+
+
+def list_runners() -> list[dict[str, str]]:
+    """Return a summary of all registered runners."""
+    return [
+        {
+            "runtime_type": rt,
+            "install_mode": im,
+            "runner_class": cls.__name__,
+        }
+        for (rt, im), cls in sorted(_REGISTRY.items())
+    ]
+
+
+def register_runner(
+    runtime_type: str,
+    install_mode: str,
+    runner_cls: type[BaseRunner],
+) -> None:
+    """Register a new runner class (useful for plugins / extensions)."""
+    _REGISTRY[(runtime_type.lower(), install_mode.lower())] = runner_cls

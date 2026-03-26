@@ -3,9 +3,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: bioplatform
-      POSTGRES_PASSWORD: bioplatform
-      POSTGRES_DB: bioplatform
+      POSTGRES_USER: algocell
+      POSTGRES_PASSWORD: algocell
+      POSTGRES_DB: algocell
     ports:
       - "5432:5432"
     volumes:

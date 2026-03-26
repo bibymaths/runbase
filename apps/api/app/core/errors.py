@@ -5,12 +5,8 @@ from __future__ import annotations
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-# ---------------------------------------------------------------------------
-# Custom exception hierarchy
-# ---------------------------------------------------------------------------
 
-
-class BioplatError(Exception):
+class AlgoCellError(Exception):
     """Base exception for all application-specific errors."""
 
     status_code: int = 500
@@ -21,52 +17,32 @@ class BioplatError(Exception):
         super().__init__(self.detail)
 
 
-class NotFoundError(BioplatError):
-    """Raised when a requested resource does not exist."""
-
+class NotFoundError(AlgoCellError):
     status_code = 404
     detail = "Resource not found."
 
 
-class DomainValidationError(BioplatError):
-    """Raised when input data fails domain-level validation.
-
-    Named ``DomainValidationError`` (not ``ValidationError``) to avoid
-    shadowing Pydantic's ``ValidationError`` and FastAPI's
-    ``RequestValidationError``, which are both imported throughout the stack.
-    """
-
+class DomainValidationError(AlgoCellError):
     status_code = 422
     detail = "Validation failed."
 
 
-class ConflictError(BioplatError):
-    """Raised when a write operation conflicts with existing data (e.g. duplicate key)."""
-
+class ConflictError(AlgoCellError):
     status_code = 409
     detail = "Conflict with existing resource."
 
 
-class StorageError(BioplatError):
-    """Raised when a file storage operation fails."""
-
+class StorageError(AlgoCellError):
     status_code = 500
     detail = "Storage operation failed."
 
 
-class ServiceUnavailableError(BioplatError):
-    """Raised when an external or downstream dependency is unreachable."""
-
+class ServiceUnavailableError(AlgoCellError):
     status_code = 503
     detail = "Service temporarily unavailable."
 
 
-# ---------------------------------------------------------------------------
-# Exception handlers
-# ---------------------------------------------------------------------------
-
-
-def _bioplat_error_handler(request: Request, exc: BioplatError) -> JSONResponse:
+def _algocell_error_handler(request: Request, exc: AlgoCellError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail},
@@ -75,4 +51,4 @@ def _bioplat_error_handler(request: Request, exc: BioplatError) -> JSONResponse:
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Attach all custom exception handlers to a FastAPI application instance."""
-    app.add_exception_handler(BioplatError, _bioplat_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(AlgoCellError, _algocell_error_handler)  # type: ignore[arg-type]

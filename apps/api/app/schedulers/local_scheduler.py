@@ -1,0 +1,125 @@
+"""Local in-process scheduler — dispatches jobs using a thread pool."""
+
+from __future__ import annotations
+
+import logging
+import threading
+from concurrent.futures import Future, ThreadPoolExecutor
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.models.job import Job
+from app.runners.local_runner import LocalRunner
+from app.schedulers.base import BaseScheduler
+from app.services.job_service import transition_status
+
+logger = logging.getLogger(__name__)
+
+
+class LocalScheduler(BaseScheduler):
+    """In-process scheduler backed by a :class:`ThreadPoolExecutor`.
+
+    Polls the database for ``pending`` jobs, transitions them to ``queued``,
+    and dispatches each to a :class:`LocalRunner` in a worker thread.
+    """
+
+    def __init__(
+        self,
+        db_url: str,
+        max_workers: int = 4,
+    ) -> None:
+        self._db_url = db_url
+        self._max_workers = max_workers
+        self._executor = ThreadPoolExecutor(max_workers=max_workers)
+        self._runner = LocalRunner()
+        self._active_futures: dict[str, Future] = {}  # job_id -> Future
+        self._lock = threading.Lock()
+
+        from sqlalchemy import create_engine
+
+        self._engine = create_engine(db_url, pool_pre_ping=True)
+        self._session_factory = sessionmaker(bind=self._engine)
+
+    def enqueue(self, job_id: str) -> None:
+        """Transition job to queued and submit it to the thread pool."""
+        db: Session = self._session_factory()
+        try:
+            transition_status(db, job_id, "queued")
+        except Exception:
+            logger.exception("Failed to transition job %s to queued.", job_id)
+            return
+        finally:
+            db.close()
+
+        future = self._executor.submit(self._runner.run, job_id, self._db_url)
+        with self._lock:
+            self._active_futures[job_id] = future
+
+        future.add_done_callback(lambda f, jid=job_id: self._on_complete(jid, f))
+
+    def poll(self) -> None:
+        """Scan for pending jobs and enqueue them.
+
+        Picks up jobs in ``pending`` status (oldest first) and dispatches
+        them, limited to the number of free worker slots.
+        """
+        db: Session = self._session_factory()
+        try:
+            with self._lock:
+                active_count = sum(
+                    1 for f in self._active_futures.values() if not f.done()
+                )
+
+            available_slots = self._max_workers - active_count
+            if available_slots <= 0:
+                return
+
+            pending_jobs = (
+                db.query(Job)
+                .filter(Job.status == "pending")
+                .order_by(Job.created_at.asc())
+                .limit(available_slots)
+                .all()
+            )
+
+            for job in pending_jobs:
+                logger.info("Scheduler picking up job %s (%s).", job.public_id, job.id)
+                self.enqueue(job.id)
+
+        except Exception:
+            logger.exception("Error during scheduler poll.")
+        finally:
+            db.close()
+
+    def heartbeat(self) -> dict:
+        """Return scheduler status metrics."""
+        with self._lock:
+            active = sum(1 for f in self._active_futures.values() if not f.done())
+            total_tracked = len(self._active_futures)
+
+        return {
+            "scheduler": "local",
+            "max_workers": self._max_workers,
+            "active_jobs": active,
+            "total_tracked": total_tracked,
+            "db_url": self._db_url[:30] + "...",
+        }
+
+    def shutdown(self, wait: bool = True) -> None:
+        """Gracefully shut down the thread pool."""
+        logger.info("Shutting down local scheduler (wait=%s).", wait)
+        self._executor.shutdown(wait=wait)
+        self._engine.dispose()
+
+    def _on_complete(self, job_id: str, future: Future) -> None:
+        """Callback invoked when a job's future completes."""
+        exc = future.exception()
+        if exc:
+            logger.error("Job %s raised an exception: %s", job_id, exc)
+
+        # Clean up finished futures periodically
+        with self._lock:
+            if job_id in self._active_futures:
+                f = self._active_futures[job_id]
+                if f.done():
+                    del self._active_futures[job_id]

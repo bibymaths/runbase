@@ -1,0 +1,27 @@
+{
+  "slug": "example-python-pypi",
+  "name": "Example PyPI Tool",
+  "description": "A sample tool demonstrating PyPI-installed Python package integration",
+  "runtime_type": "python",
+  "install_mode": "pypi",
+  "package_name": "cowsay",
+  "entrypoint": "python -m cowsay",
+  "version": "6.1",
+  "default_command_template": "python -m cowsay -t \"${message}\" > ${workdir}/output.txt",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "message": { "type": "string", "description": "Message for the cow to say" }
+    },
+    "required": ["message"]
+  },
+  "output_schema": {
+    "files": ["output.txt"],
+    "primary": "output.txt"
+  },
+  "artifact_rules": ["*.txt"],
+  "resource_defaults": {
+    "timeout_seconds": 60,
+    "memory_mb": 256
+  }
+}

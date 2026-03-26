@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.dialects.sqlite.base import SQLiteTypeCompiler
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -14,18 +13,6 @@ from app.db.session import get_db
 from app.main import app
 from app.models.base import Base
 
-
-# SQLite does not have JSONB; map it to TEXT for tests.
-# This only affects test-time DDL rendering for the SQLite dialect.
-def _sqlite_visit_JSONB(self, type_, **kw: object) -> str:
-    """Render JSONB as TEXT for the SQLite dialect during tests."""
-    return "TEXT"
-
-
-SQLiteTypeCompiler.visit_JSONB = _sqlite_visit_JSONB  # type: ignore[attr-defined]
-
-# StaticPool ensures all sessions share the same in-memory connection so that
-# tables created by create_all() are visible to every subsequent query.
 _engine = create_engine(
     "sqlite://",
     connect_args={"check_same_thread": False},

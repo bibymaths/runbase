@@ -1,42 +1,36 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const inter = Inter({ subsets: ["latin"] });
-
 export const metadata: Metadata = {
-  title: "BioPlat — Bioinformatics Platform",
-  description: "Modular scientific data platform for PTM, RNA-seq, and sequence alignment.",
+  title: "AlgoCell — Computation Platform",
+  description: "Submit, monitor, and retrieve computation job results.",
 };
 
 const NAV_LINKS = [
-  { href: "/studies", label: "Studies" },
-  { href: "/proteins", label: "Proteins" },
   { href: "/jobs", label: "Jobs" },
-  { href: "/explore", label: "Explore" },
+  { href: "/tools", label: "Tools" },
+  { href: "/settings", label: "Settings" },
+  { href: "/admin", label: "Admin" },
 ];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={inter.className}>
-      <body className="min-h-screen bg-white text-gray-900">
+    <html lang="en" suppressHydrationWarning>
+      <body className="min-h-screen font-sans antialiased bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
         <Providers>
-          <header className="sticky top-0 z-10 border-b border-gray-100 bg-white/95 backdrop-blur-sm">
+          <header className="sticky top-0 z-30 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/95 backdrop-blur-sm">
             <div className="mx-auto max-w-7xl px-8 h-14 flex items-center gap-10">
-              <Link
-                href="/"
-                className="text-sm font-semibold tracking-tight text-gray-900 shrink-0"
-              >
-                BioPlat
+              <Link href="/" className="text-sm font-bold tracking-tight text-accent-500 shrink-0">
+                AlgoCell
               </Link>
               <nav className="flex items-center gap-1">
                 {NAV_LINKS.map(({ href, label }) => (
                   <Link
                     key={href}
                     href={href}
-                    className="px-3 py-1.5 rounded-md text-sm text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+                    className="px-3 py-1.5 rounded-md text-sm text-[hsl(var(--muted-foreground))] hover:text-accent-500 hover:bg-accent-50 dark:hover:bg-accent-950 transition-colors"
                   >
                     {label}
                   </Link>
@@ -44,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </nav>
             </div>
           </header>
-          <main className="mx-auto max-w-7xl px-8 py-12">{children}</main>
+          <main className="relative z-10 mx-auto max-w-7xl px-8 py-12">{children}</main>
         </Providers>
       </body>
     </html>

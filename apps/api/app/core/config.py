@@ -5,15 +5,19 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Application
-    app_name: str = "BioPlat API"
+    app_name: str = "AlgoCell API"
     debug: bool = False
 
     # Database
-    database_url: str = "postgresql://bioplatform:bioplatform@localhost:5432/bioplatform"
+    database_url: str = "postgresql://algocell:algocell@localhost:5432/algocell"
 
     # Storage
-    storage_backend: str = "local"
-    storage_local_root: str = "storage_data"
+    artifact_storage_root: str = "storage_data"
+
+    # Job execution
+    max_job_timeout: int = 86400  # 24 h
+    default_job_timeout: int = 3600  # 1 h
+    runner_type: str = "local"  # local | batch | slurm
 
     # CORS
     cors_origins: list[str] = ["http://localhost:3000"]

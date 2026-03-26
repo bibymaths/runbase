@@ -1,111 +1,45 @@
-// Shared TypeScript types that mirror the API schemas
+export type JobStatus = 'pending' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out';
 
-export interface PageMeta {
-  total: number;
-  page: number;
-  page_size: number;
-}
-
-export interface Page<T> {
-  items: T[];
-  meta: PageMeta;
-}
-
-export interface Study {
+export interface Tool {
   id: string;
+  slug: string;
   name: string;
   description: string | null;
-  organism: string | null;
-  modality: string | null;
-  created_at: string;
-}
-
-export interface Dataset {
-  id: string;
-  study_id: string;
-  name: string;
-  description: string | null;
-  created_at: string;
-}
-
-export interface Sample {
-  id: string;
-  dataset_id: string;
-  name: string;
-  condition: string | null;
-  disease: string | null;
-  organism: string | null;
-  created_at: string;
-}
-
-export interface Protein {
-  id: string;
-  uniprot_id: string | null;
-  gene_name: string | null;
-  name: string;
-  organism: string | null;
-  created_at: string;
-}
-
-export interface PtmSite {
-  id: string;
-  protein_id: string;
-  residue: string;
-  position: number;
-  modification: string;
-  description: string | null;
-}
-
-export interface ProteinDetail extends Protein {
-  ptm_sites: PtmSite[];
-}
-
-export interface JobParam {
-  key: string;
-  value: string;
-}
-
-export interface JobLog {
-  sequence: number;
-  level: string;
-  message: string;
-  created_at: string;
-}
-
-export interface JobOutput {
-  id: string;
-  filename: string;
-  storage_path: string | null;
-  content_type: string | null;
-  size_bytes: number | null;
+  runtime_type: 'python' | 'cpp';
+  install_mode: 'submodule' | 'pypi' | 'binary';
+  version: string | null;
+  input_schema_json: Record<string, unknown> | null;
+  is_active: boolean;
   created_at: string;
 }
 
 export interface Job {
   id: string;
-  job_type: string;
-  status: string;
+  public_id: string;
+  user_id: string | null;
+  tool_id: string;
+  status: JobStatus;
+  submit_source: string | null;
   created_at: string;
-  updated_at: string;
+  queued_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  cancelled_at: string | null;
+  timeout_seconds: number | null;
+  retry_count: number;
+  exit_code: number | null;
+  failure_reason: string | null;
+  scheduler_name: string | null;
+  runner_host: string | null;
+  seashells_session_url: string | null;
+  tool?: Tool;
 }
 
-export interface JobDetail extends Job {
-  params: JobParam[];
-  logs: JobLog[];
-  outputs: JobOutput[];
-}
-
-export interface SearchResultItem {
-  id: string;
-  entity_type: string;
-  title: string;
-  subtitle: string | null;
-  url: string | null;
-}
-
-export interface SearchResponse {
-  items: SearchResultItem[];
-  total: number;
-  page: number;
-  page_size: number;
-}
+export interface JobInput { id: string; job_id: string; input_json: Record<string, unknown> | null; normalized_cli_args_json: Record<string, unknown> | null; created_at: string; }
+export interface JobEvent { id: string; job_id: string; level: string; event_type: string; message: string | null; payload_json: Record<string, unknown> | null; created_at: string; }
+export interface JobLog { id: string; job_id: string; stream_type: 'stdout' | 'stderr' | 'system'; chunk_index: number; content: string; created_at: string; }
+export interface JobResult { id: string; job_id: string; summary_json: Record<string, unknown> | null; metrics_json: Record<string, unknown> | null; result_json: Record<string, unknown> | null; completed_successfully: boolean; created_at: string; }
+export interface Artifact { id: string; job_id: string; category: string | null; logical_name: string; file_name: string; mime_type: string | null; size_bytes: number; is_primary: boolean; created_at: string; }
+export interface UserPreference { theme: 'light' | 'dark' | 'system'; accent_color: string; particles_enabled: boolean; }
+export interface PageMeta { total: number; page: number; per_page: number; total_pages: number; }
+export interface PageResponse<T> { items: T[]; meta: PageMeta; }

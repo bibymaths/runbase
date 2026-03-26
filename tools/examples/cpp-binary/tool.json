@@ -1,0 +1,26 @@
+{
+  "slug": "example-cpp-binary",
+  "name": "Example C++ Binary Tool",
+  "description": "A sample prebuilt C++ executable integration",
+  "runtime_type": "cpp",
+  "install_mode": "binary",
+  "executable_path": "/usr/bin/wc",
+  "version": "system",
+  "default_command_template": "${executable} ${input_file} > ${workdir}/output.txt",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "input_file": { "type": "string", "description": "Path to count words in" }
+    },
+    "required": ["input_file"]
+  },
+  "output_schema": {
+    "files": ["output.txt"],
+    "primary": "output.txt"
+  },
+  "artifact_rules": ["*.txt"],
+  "resource_defaults": {
+    "timeout_seconds": 30,
+    "memory_mb": 128
+  }
+}
