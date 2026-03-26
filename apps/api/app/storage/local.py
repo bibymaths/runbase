@@ -16,7 +16,7 @@ class LocalStorageBackend:
     """
 
     def __init__(self) -> None:
-        self.root = Path(settings.storage_local_root)
+        self.root = Path(settings.artifact_storage_root)
         self.root.mkdir(parents=True, exist_ok=True)
 
     def save(self, data: bytes, filename: str, sub: str = "uploads") -> str:

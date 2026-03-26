@@ -2,36 +2,25 @@
 
 from __future__ import annotations
 
-from enum import Enum
 from typing import Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
+
+from app.core.enums import InstallMode, JobStatus, RuntimeType
 
 T = TypeVar("T")
 
-
-# ── Enums ───────────────────────────────────────────────────────────────────
-
-
-class JobStatus(str, Enum):
-    pending = "pending"
-    queued = "queued"
-    running = "running"
-    succeeded = "succeeded"
-    failed = "failed"
-    cancelled = "cancelled"
-    timed_out = "timed_out"
-
-
-class RuntimeType(str, Enum):
-    python = "python"
-    cpp = "cpp"
-
-
-class InstallMode(str, Enum):
-    submodule = "submodule"
-    pypi = "pypi"
-    binary = "binary"
+# Re-export enums so existing imports from schemas.common keep working.
+__all__ = [
+    "JobStatus",
+    "RuntimeType",
+    "InstallMode",
+    "PageMeta",
+    "Page",
+    "ErrorResponse",
+    "SuccessResponse",
+    "HealthResponse",
+]
 
 
 # ── Pagination ──────────────────────────────────────────────────────────────
@@ -53,6 +42,7 @@ class Page(BaseModel, Generic[T]):
 
 
 class ErrorResponse(BaseModel):
+    code: str
     detail: str
 
 
