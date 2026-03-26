@@ -1,5 +1,5 @@
 /**
- * Design tokens — single source of truth for the BioPlat visual system.
+ * Design tokens — single source of truth for the AlgoCell visual system.
  *
  * In the `apps/web` project, only a subset of these values (currently
  * `fontFamily` and `colors.accent`) are mirrored into tailwind.config.js.

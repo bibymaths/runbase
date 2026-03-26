@@ -1,6 +1,6 @@
-# BioPlat Web
+# AlgoCell Web
 
-Next.js frontend for the bioinformatics platform template.
+Next.js frontend for the AlgoCell computation-job platform.
 
 ## Quick start
 
@@ -22,12 +22,14 @@ The app will be at <http://localhost:3000>.
 | Route | Description |
 |---|---|
 | `/` | Overview and navigation |
-| `/studies` | Browse all studies |
-| `/proteins` | Protein & PTM catalogue |
-| `/proteins/[id]` | Protein detail with PTM sites |
-| `/jobs` | Alignment job list + submit form |
+| `/jobs` | Job list |
+| `/jobs/new` | New job submission |
 | `/jobs/[id]` | Job detail with logs and downloads |
-| `/explore` | Cross-entity search |
+| `/tools` | Tool catalogue |
+| `/tools/[slug]` | Tool detail |
+| `/settings` | Theme and preferences |
+| `/login` | Sign-in page |
+| `/admin` | System health and operations |
 
 ## Stack
 

@@ -6,8 +6,8 @@
  * Usage:
  *   <Card>
  *     <CardHeader>
- *       <CardTitle>Protein Detail</CardTitle>
- *       <CardDescription>EGFR · Homo sapiens</CardDescription>
+ *       <CardTitle>Job Detail</CardTitle>
+ *       <CardDescription>Run abc123 · completed</CardDescription>
  *     </CardHeader>
  *     <CardContent>…</CardContent>
  *     <CardFooter>

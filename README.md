@@ -1,6 +1,6 @@
 # AlgoCell — Computation-Job Platform
 
-A modular platform for submitting, tracking, and managing scientific computation jobs backed by pluggable algorithm tools.
+A modular platform for submitting, tracking, and managing computation jobs backed by pluggable algorithm tools. AlgoCell provides a tool registry, job execution engine with pluggable runners and schedulers, artifact management, and a minimal web interface.
 
 ## Repository structure
 
@@ -12,6 +12,9 @@ apps/
 packages/
   db/         — SQL schema + migration notes
   ui/         — Shared UI component library (future)
+
+tools/
+  examples/   — Example tool integrations (Python, C++)
 
 infra/
   docker-compose.yml   — PostgreSQL via Docker
@@ -48,3 +51,13 @@ npm run dev
 ```
 
 Frontend: <http://localhost:3000>
+
+## Core concepts
+
+| Concept | Description |
+|---|---|
+| **Tool** | A registered computation program (Python or C++) with metadata, input/output schemas, and version history |
+| **Job** | A single execution of a tool with tracked status, logs, events, and output artifacts |
+| **Runner** | A backend that executes a tool (local process, PyPI package, git submodule, C++ binary) |
+| **Scheduler** | Dispatches jobs to runners (local in-process queue or SLURM adapter) |
+| **Artifact** | An output file produced by a job, stored with metadata and downloadable via the API |

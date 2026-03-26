@@ -1,12 +1,12 @@
 /**
- * @bioplat/ui — shared component library
+ * @algocell/ui — shared component library
  *
  * Re-exports every public component and utility so consumers can import
  * from a single entry point.
  *
  * When this package is published or wired into a workspace, it can be consumed as:
  *
- *   import { Button, Card, CardHeader, theme } from "@bioplat/ui";
+ *   import { Button, Card, CardHeader, theme } from "@algocell/ui";
  *
  * Until then, import directly from the file path relative to your project.
  */
