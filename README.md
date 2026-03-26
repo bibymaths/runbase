@@ -1,13 +1,13 @@
-# BioPlat — Bioinformatics Platform Template
+# AlgoCell — Computation-Job Platform
 
-A modular scientific data platform for PTM time-series studies, RNA-seq analysis, and sequence alignment jobs.
+A modular platform for submitting, tracking, and managing scientific computation jobs backed by pluggable algorithm tools.
 
 ## Repository structure
 
 ```
 apps/
   api/        — FastAPI backend (Python 3.12)
-  web/        — Next.js 15.2.9 frontend (TypeScript)
+  web/        — Next.js frontend (TypeScript)
 
 packages/
   db/         — SQL schema + migration notes
@@ -16,11 +16,6 @@ packages/
 infra/
   docker-compose.yml   — PostgreSQL via Docker
   .env.example         — Environment template
-
-docs/
-  architecture.md
-  data-model.md
-  api-contract.md
 ```
 
 ## Quick start
@@ -38,7 +33,6 @@ docker compose up -d
 cd apps/api
 uv venv && uv pip install -e ".[dev]"
 cp ../../infra/.env.example .env
-python -m app.seed.seed        # creates tables + seeds demo data
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -54,20 +48,3 @@ npm run dev
 ```
 
 Frontend: <http://localhost:3000>
-
-## Supported modalities
-
-| Modality | Status |
-|---|---|
-| PTM / mass spectrometry | ✓ schema + seed data |
-| RNA-seq | ✓ schema + seed data |
-| Sequence alignment jobs | ✓ schema + seed data + UI |
-| General sequencing | skeleton (extend `features` + `measurements`) |
-
-## Documentation
-
-- [Architecture](docs/architecture.md)
-- [Data model](docs/data-model.md)
-- [API contract](docs/api-contract.md)
-- [API README](apps/api/README.md)
-- [Web README](apps/web/README.md)

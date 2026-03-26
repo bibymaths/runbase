@@ -1,0 +1,40 @@
+"""User Pydantic schemas."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, EmailStr
+
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    email: str
+    display_name: str | None = None
+    role: str = "user"
+    is_active: bool = True
+    created_at: str | None = None
+    updated_at: str | None = None
+
+
+class UserCreate(BaseModel):
+    email: str
+    password: str
+    display_name: str | None = None
+    role: str = "user"
+
+
+class UserUpdate(BaseModel):
+    display_name: str | None = None
+    role: str | None = None
+    is_active: bool | None = None
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"

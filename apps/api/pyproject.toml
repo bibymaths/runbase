@@ -1,7 +1,7 @@
 [project]
-name = "bioplatform-api"
+name = "algocell-api"
 version = "0.1.0"
-description = "Bioinformatics platform API — FastAPI backend"
+description = "AlgoCell — computation-job platform API"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.111.0",
@@ -13,9 +13,8 @@ dependencies = [
     "psycopg2-binary>=2.9.9",
     "python-multipart>=0.0.9",
     "httpx>=0.27.0",
-    "duckdb>=0.10.3",
-    "pyarrow>=16.0.0",
-    "pandas>=2.2.2",
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
 ]
 
 [project.optional-dependencies]
@@ -26,9 +25,6 @@ dev = [
     "ruff>=0.4.4",
     "mypy>=1.10.0",
 ]
-
-[project.scripts]
-seed = "app.seed.seed:run"
 
 [build-system]
 requires = ["hatchling"]
