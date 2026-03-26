@@ -22,11 +22,13 @@ The app will be at <http://localhost:3000>.
 | Route | Description |
 |---|---|
 | `/` | Overview and navigation |
-| `/jobs` | Job list and submission |
+| `/jobs` | Job list |
+| `/jobs/new` | New job submission |
 | `/jobs/[id]` | Job detail with logs and downloads |
 | `/tools` | Tool catalogue |
 | `/tools/[slug]` | Tool detail |
 | `/settings` | Theme and preferences |
+| `/login` | Sign-in page |
 | `/admin` | System health and operations |
 
 ## Stack

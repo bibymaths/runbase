@@ -89,7 +89,7 @@ All of the following are part of the AlgoCell computation-job platform and remai
 
 | Area | Item | Notes |
 |---|---|---|
-| `.github/copilot-instructions.md` | Still contains the old bioinformatics platform template instructions (PTM, RNA-seq, studies, proteins, modalities, exoskeleton model, etc.) | Should be rewritten to match the AlgoCell computation-job scope. Not modified in this pass because it lives under `.github/agents/` policy scope. |
+| Copilot instructions | `.github/copilot-instructions.md` | Still contains the old bioinformatics platform template instructions (PTM, RNA-seq, studies, proteins, modalities, exoskeleton model, etc.). Should be rewritten to match the AlgoCell computation-job scope. Not modified in this pass; Copilot instruction files will be updated in a dedicated policy/instructions refactor. |
 | Auth | `apps/api/app/api/routes/auth.py` and `apps/api/app/auth/__init__.py` | Stub-only; no real JWT or session auth is implemented yet |
 | Seed data | `apps/api/app/seed/__init__.py` | Empty module; no demo tools or jobs are seeded |
 | Frontend login | `apps/web/app/login/page.tsx` | Stub form with no backend integration |
