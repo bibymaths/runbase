@@ -23,7 +23,7 @@ class SettingsRepository(BaseRepository):
             self.db.add(setting)
         else:
             setting.value_json = value_json
-        return self._commit_and_refresh(setting)
+        return self._flush_and_refresh(setting)
 
     # -- UserPreference (delegated from UserRepository for convenience) ----
 

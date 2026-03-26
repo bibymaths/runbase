@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 from fastapi.testclient import TestClient
 
 from app.core.enums import (
@@ -155,6 +157,7 @@ class TestToolRepository:
                 runtime_type="python",
                 install_mode="pypi",
             )
+            db.commit()
             assert tool.slug == "repo-test-tool"
             assert tool.id is not None
 
@@ -174,6 +177,7 @@ class TestToolRepository:
                 runtime_type="cpp",
                 install_mode="binary",
             )
+            db.commit()
             found = repo.get_by_id(tool.id)
             assert found is not None
             assert found.slug == "repo-id-tool"
@@ -208,7 +212,9 @@ class TestToolRepository:
                 runtime_type="python",
                 install_mode="pypi",
             )
+            db.commit()
             updated = repo.update(tool, name="New Name")
+            db.commit()
             assert updated.name == "New Name"
         finally:
             db.close()
@@ -223,7 +229,9 @@ class TestToolRepository:
                 runtime_type="python",
                 install_mode="pypi",
             )
+            db.commit()
             repo.create_version(tool_id=tool.id, version_label="1.0.0")
+            db.commit()
             versions = repo.list_versions(tool.id)
             assert len(versions) == 1
             assert versions[0].version_label == "1.0.0"
@@ -233,13 +241,16 @@ class TestToolRepository:
 
 class TestJobRepository:
     def _make_tool(self, db):
+        """Create a tool with a guaranteed-unique slug using a UUID fragment."""
         repo = ToolRepository(db)
-        return repo.create(
-            slug=f"jobrepo-{id(db)}",
+        tool = repo.create(
+            slug=f"jobrepo-{uuid4().hex[:8]}",
             name="Job Repo Tool",
             runtime_type="python",
             install_mode="pypi",
         )
+        db.commit()
+        return tool
 
     def test_create_and_get_by_public_id(self) -> None:
         db = _get_db_session()
@@ -308,6 +319,7 @@ class TestJobRepository:
             repo.create_log(
                 job_id=job.id, stream_type="stdout", chunk_index=idx, content="line1"
             )
+            db.commit()
             logs = repo.list_logs(job.id)
             assert len(logs) == 1
         finally:
@@ -335,6 +347,7 @@ class TestUserRepository:
                 hashed_password="fakehash",
                 display_name="Test User",
             )
+            db.commit()
             assert user.email == "repo-test@example.com"
             found = repo.get_by_email("repo-test@example.com")
             assert found is not None
@@ -350,10 +363,13 @@ class TestUserRepository:
                 email="pref-test@example.com",
                 hashed_password="fakehash",
             )
+            db.commit()
             pref = user_repo.upsert_preference(user.id, theme="dark")
+            db.commit()
             assert pref.theme == "dark"
 
             pref2 = user_repo.upsert_preference(user.id, theme="light")
+            db.commit()
             assert pref2.theme == "light"
             assert pref2.id == pref.id
         finally:
@@ -366,6 +382,7 @@ class TestSettingsRepository:
         try:
             repo = SettingsRepository(db)
             setting = repo.upsert_setting("test_key", {"value": 42})
+            db.commit()
             assert setting.key == "test_key"
             assert setting.value_json == {"value": 42}
 
@@ -375,6 +392,7 @@ class TestSettingsRepository:
 
             # Update existing
             updated = repo.upsert_setting("test_key", {"value": 100})
+            db.commit()
             assert updated.value_json == {"value": 100}
         finally:
             db.close()

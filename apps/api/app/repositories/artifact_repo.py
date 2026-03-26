@@ -24,4 +24,4 @@ class ArtifactRepository(BaseRepository):
     def create(self, **kwargs: Any) -> Artifact:
         artifact = Artifact(**kwargs)
         self.db.add(artifact)
-        return self._commit_and_refresh(artifact)
+        return self._flush_and_refresh(artifact)

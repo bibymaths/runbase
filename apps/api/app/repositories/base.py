@@ -13,7 +13,12 @@ M = TypeVar("M", bound=Base)
 
 
 class BaseRepository:
-    """Minimal base providing a session reference and common utilities."""
+    """Minimal base providing a session reference and common utilities.
+
+    Transaction boundaries (commit/rollback) are the responsibility of the
+    service layer or caller.  Repositories only flush and refresh to make
+    in-memory state consistent without prematurely committing.
+    """
 
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -26,7 +31,12 @@ class BaseRepository:
             q = q.where(f)
         return self.db.execute(q).scalar_one()
 
-    def _commit_and_refresh(self, instance: M) -> M:
-        self.db.commit()
+    def _flush_and_refresh(self, instance: M) -> M:
+        """Flush pending changes and refresh the instance from the DB.
+
+        Does **not** commit.  Callers are responsible for calling
+        ``db.commit()`` (or ``db.rollback()``) to finalize the transaction.
+        """
+        self.db.flush()
         self.db.refresh(instance)
         return instance

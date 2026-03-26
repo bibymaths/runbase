@@ -20,7 +20,7 @@ class UserRepository(BaseRepository):
     def create(self, **kwargs: Any) -> User:
         user = User(**kwargs)
         self.db.add(user)
-        return self._commit_and_refresh(user)
+        return self._flush_and_refresh(user)
 
     def get_preference(self, user_id: str) -> UserPreference | None:
         return (
@@ -37,4 +37,4 @@ class UserRepository(BaseRepository):
         else:
             for k, v in fields.items():
                 setattr(pref, k, v)
-        return self._commit_and_refresh(pref)
+        return self._flush_and_refresh(pref)

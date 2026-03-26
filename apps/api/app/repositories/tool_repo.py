@@ -31,12 +31,12 @@ class ToolRepository(BaseRepository):
     def create(self, **kwargs: Any) -> Tool:
         tool = Tool(**kwargs)
         self.db.add(tool)
-        return self._commit_and_refresh(tool)
+        return self._flush_and_refresh(tool)
 
     def update(self, tool: Tool, **fields: Any) -> Tool:
         for k, v in fields.items():
             setattr(tool, k, v)
-        return self._commit_and_refresh(tool)
+        return self._flush_and_refresh(tool)
 
     def list_versions(self, tool_id: str) -> list[ToolVersion]:
         return (
@@ -49,4 +49,4 @@ class ToolRepository(BaseRepository):
     def create_version(self, **kwargs: Any) -> ToolVersion:
         version = ToolVersion(**kwargs)
         self.db.add(version)
-        return self._commit_and_refresh(version)
+        return self._flush_and_refresh(version)

@@ -48,10 +48,25 @@ psql -U algocell -d algocell -f packages/db/schema.sql
 
 - UUIDs throughout for safe distributed ID generation.
 - `jobs` use a 12-char `public_id` for URL-friendly references.
-- SQLAlchemy models use `String(36)` for UUID columns and `JSON` (not `JSONB`)
-  to stay SQLite-compatible in tests.
-- All timestamps use `TIMESTAMPTZ` in PostgreSQL for timezone safety.
-- CHECK constraints enforce valid enum values at the database level.
+- SQLAlchemy ORM models use `String(36)` for UUID columns and `JSON` (not
+  `JSONB`) to remain compatible with the SQLite engine used in unit tests.
+- In the canonical PostgreSQL DDL (`packages/db/schema.sql`), all timestamps
+  use `TIMESTAMPTZ` for timezone safety; the Alembic migration resolves this
+  to a generic `DateTime` on SQLite (used in tests), which is acceptable.
+- JSON columns use `JSONB` in `schema.sql` and in the Alembic migration
+  (with a `with_variant(sa.JSON(), "sqlite")` fallback so tests continue to
+  work).  The ORM models keep `JSON` for SQLite compatibility; when running
+  against PostgreSQL the column is JSONB via the migration.
+- `schema.sql` is the authoritative source of truth for the production schema.
+  The Alembic migration (`0001_baseline`) is kept in sync with it.  Where the
+  ORM types differ from the SQL DDL (e.g. `String` vs `TIMESTAMPTZ`) this is
+  intentional to keep unit-test portability.
+- CHECK constraints (enforcing valid enum values at the database level) are
+  present in both `schema.sql` and the Alembic baseline migration, covering:
+  `users.role`, `tools.runtime_type`, `tools.install_mode`, `jobs.status`,
+  `job_events.level`, `job_logs.stream_type`, `user_preferences.theme`.
+  Application-layer validation (via central enums in `app/core/enums.py`)
+  provides an additional enforcement layer independent of the DB dialect.
 - Central enums live in `app/core/enums.py` and are shared across models,
   schemas, and services.
 

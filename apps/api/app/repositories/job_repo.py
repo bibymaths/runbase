@@ -44,7 +44,15 @@ class JobRepository(BaseRepository):
         if tool_id:
             q = q.filter(Job.tool_id == tool_id)
 
-        sort_col = getattr(Job, sort, Job.created_at)
+        # Restrict sorting to known-safe column attributes to avoid calling
+        # .asc()/.desc() on non-column attributes (relationships, properties).
+        _allowed_sort: dict[str, Any] = {
+            "id": Job.id,
+            "status": Job.status,
+            "tool_id": Job.tool_id,
+            "created_at": Job.created_at,
+        }
+        sort_col = _allowed_sort.get(sort, Job.created_at)
         q = q.order_by(sort_col.asc() if order == "asc" else sort_col.desc())
         return q.offset((page - 1) * per_page).limit(per_page).all()
 
@@ -55,7 +63,7 @@ class JobRepository(BaseRepository):
         return job
 
     def save(self, job: Job) -> Job:
-        return self._commit_and_refresh(job)
+        return self._flush_and_refresh(job)
 
     # -- JobInput ----------------------------------------------------------
 
@@ -95,7 +103,7 @@ class JobRepository(BaseRepository):
     def create_log(self, **kwargs: Any) -> JobLog:
         log_entry = JobLog(**kwargs)
         self.db.add(log_entry)
-        return self._commit_and_refresh(log_entry)
+        return self._flush_and_refresh(log_entry)
 
     def list_logs(
         self,
@@ -119,4 +127,4 @@ class JobRepository(BaseRepository):
     def create_result(self, **kwargs: Any) -> JobResult:
         result = JobResult(**kwargs)
         self.db.add(result)
-        return self._commit_and_refresh(result)
+        return self._flush_and_refresh(result)
