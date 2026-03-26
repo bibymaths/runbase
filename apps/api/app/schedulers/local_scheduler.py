@@ -115,7 +115,13 @@ class LocalScheduler(BaseScheduler):
     # ------------------------------------------------------------------
 
     def _auto_retry(self) -> None:
-        """Re-enqueue recently failed jobs that haven't exceeded max retries."""
+        """Re-enqueue recently failed jobs that haven't exceeded max retries.
+
+        After scheduling a retry the original job's ``retry_count`` is set to
+        ``settings.max_retries`` so it is not picked up again on subsequent
+        poll cycles. The newly created retry job starts with ``retry_count=0``
+        and can itself be retried up to ``max_retries`` times if it fails.
+        """
         db: Session = self._session_factory()
         try:
             retryable = (
@@ -139,6 +145,12 @@ class LocalScheduler(BaseScheduler):
                     from app.services.job_service import retry_job
 
                     new_job = retry_job(db, job.public_id)
+                    # Exhaust the original's retry budget so it is not picked
+                    # up again by future poll cycles.  The new retry job has
+                    # its own budget starting from 0.
+                    db.refresh(job)
+                    job.retry_count = settings.max_retries
+                    db.commit()
                     self.enqueue(new_job.id)
                 except Exception:
                     logger.exception(

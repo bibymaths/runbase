@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import platform
+import queue
 import socket
 import subprocess
 import threading
@@ -125,11 +126,13 @@ class BaseRunner(ABC):
         4. Prepare working directory
         5. Render command
         6. Execute subprocess with timeout, sanitized env, and rlimits
-        7. Stream stdout/stderr via threads
+        7. Collect stdout/stderr via a thread-safe queue; write to DB on the
+           main thread after both reader threads complete
         8. Check exit code
-        9. Collect and register artifacts
-        10. Persist JobResult
-        11. Transition to ``succeeded`` or ``failed``
+        9. Transition to ``succeeded`` or ``failed`` *first*, then persist
+           JobResult — if the transition is blocked (e.g., concurrent cancel)
+           result persistence is skipped to avoid inconsistent state
+        10. Collect and register artifacts on success
         """
         engine = create_engine(db_url, pool_pre_ping=True)
         session_factory = sessionmaker(bind=engine)
@@ -187,9 +190,33 @@ class BaseRunner(ABC):
             env = self._sanitize_env(workdir)
             preexec = self._make_preexec(timeout)
 
+            # Thread-safe queue collects (stream_type, content) tuples from
+            # reader threads; the main thread drains it after join.
+            log_queue: queue.Queue[tuple[str, str]] = queue.Queue()
+            threads: list[threading.Thread] = []
+
+            def _stream(pipe, stream_type: str) -> None:
+                while True:
+                    chunk = pipe.read(_LOG_CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    log_queue.put(
+                        (stream_type, chunk.decode("utf-8", errors="replace"))
+                    )
+
+            def _flush_log_queue() -> None:
+                """Drain the log queue and write chunks to DB (main thread)."""
+                while True:
+                    try:
+                        stream_type, content = log_queue.get_nowait()
+                        log_service.append_log(db, job.id, stream_type, content)
+                    except queue.Empty:
+                        break
+
             exit_code: int | None = None
             failure_reason: str | None = None
             started = datetime.now(UTC)
+            proc: subprocess.Popen | None = None
 
             try:
                 proc = subprocess.Popen(
@@ -207,63 +234,62 @@ class BaseRunner(ABC):
                     job.seashells_session_url = url
                     db.commit()
 
-                # Stream stdout and stderr concurrently via threads
-                def _stream(pipe, stream_type: str) -> None:
-                    while True:
-                        chunk = pipe.read(_LOG_CHUNK_SIZE)
-                        if not chunk:
-                            break
-                        log_service.append_log(
-                            db,
-                            job.id,
-                            stream_type,
-                            chunk.decode("utf-8", errors="replace"),
-                        )
-
-                stdout_thread = None
-                stderr_thread = None
-
+                # Start non-daemon reader threads — they push chunks into the
+                # shared queue; no DB access from these threads.
                 if proc.stdout:
-                    stdout_thread = threading.Thread(
-                        target=_stream,
-                        args=(proc.stdout, "stdout"),
-                        daemon=True,
+                    t = threading.Thread(
+                        target=_stream, args=(proc.stdout, "stdout")
                     )
-                    stdout_thread.start()
+                    t.start()
+                    threads.append(t)
 
                 if proc.stderr:
-                    stderr_thread = threading.Thread(
-                        target=_stream,
-                        args=(proc.stderr, "stderr"),
-                        daemon=True,
+                    t = threading.Thread(
+                        target=_stream, args=(proc.stderr, "stderr")
                     )
-                    stderr_thread.start()
+                    t.start()
+                    threads.append(t)
 
                 exit_code = proc.wait(timeout=timeout)
-                if stdout_thread is not None:
-                    stdout_thread.join(timeout=5)
-                if stderr_thread is not None:
-                    stderr_thread.join(timeout=5)
+
+                # Process exited — pipes are closed so threads will finish.
+                for t in threads:
+                    t.join()
+
+                # Write all collected log chunks serially on the main thread.
+                _flush_log_queue()
 
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
+                # Pipes are now closed; join threads so all chunks are captured.
+                for t in threads:
+                    t.join()
+                _flush_log_queue()
                 failure_reason = f"Process timed out after {timeout}s."
                 logger.warning("Job %s timed out.", job.public_id)
                 elapsed = (datetime.now(UTC) - started).total_seconds()
+                # Transition first; skip result if transition is blocked.
+                try:
+                    transition_status(
+                        db,
+                        job.id,
+                        "timed_out",
+                        exit_code=-1,
+                        failure_reason=failure_reason,
+                    )
+                except DomainValidationError:
+                    logger.warning(
+                        "Job %s could not transition to timed_out — skipping.",
+                        job.public_id,
+                    )
+                    return
                 record_result(
                     db,
                     job.id,
                     success=False,
                     summary={"reason": "timeout", "timeout": timeout},
                     metrics={"wall_time_s": round(elapsed, 2)},
-                )
-                transition_status(
-                    db,
-                    job.id,
-                    "timed_out",
-                    exit_code=-1,
-                    failure_reason=failure_reason,
                 )
                 return
 
@@ -272,24 +298,36 @@ class BaseRunner(ABC):
                 logger.error(
                     "Job %s process error: %s", job.public_id, exc
                 )
+                for t in threads:
+                    t.join()
+                _flush_log_queue()
+                try:
+                    transition_status(
+                        db,
+                        job.id,
+                        "failed",
+                        exit_code=-1,
+                        failure_reason=failure_reason,
+                    )
+                except DomainValidationError:
+                    logger.warning(
+                        "Job %s could not transition to failed — skipping.",
+                        job.public_id,
+                    )
+                    return
                 record_result(
                     db,
                     job.id,
                     success=False,
                     summary={"reason": "os_error", "error": str(exc)},
                 )
-                transition_status(
-                    db,
-                    job.id,
-                    "failed",
-                    exit_code=-1,
-                    failure_reason=failure_reason,
-                )
                 return
 
             elapsed = (datetime.now(UTC) - started).total_seconds()
 
-            # Determine outcome
+            # Determine outcome — transition first, persist result only on
+            # success so a concurrent cancel cannot produce a contradictory
+            # JobResult.
             if exit_code == 0:
                 artifact_paths = self.collect_artifacts(job, workdir)
                 for i, ap in enumerate(artifact_paths):
@@ -302,6 +340,16 @@ class BaseRunner(ABC):
                         is_primary=(i == 0),
                     )
 
+                try:
+                    transition_status(
+                        db, job.id, "succeeded", exit_code=exit_code
+                    )
+                except DomainValidationError:
+                    logger.warning(
+                        "Job %s could not transition to succeeded — skipping.",
+                        job.public_id,
+                    )
+                    return
                 record_result(
                     db,
                     job.id,
@@ -309,13 +357,22 @@ class BaseRunner(ABC):
                     summary={"artifacts_collected": len(artifact_paths)},
                     metrics={"wall_time_s": round(elapsed, 2)},
                 )
-                transition_status(
-                    db, job.id, "succeeded", exit_code=exit_code
-                )
             else:
-                failure_reason = (
-                    f"Process exited with code {exit_code}."
-                )
+                failure_reason = f"Process exited with code {exit_code}."
+                try:
+                    transition_status(
+                        db,
+                        job.id,
+                        "failed",
+                        exit_code=exit_code,
+                        failure_reason=failure_reason,
+                    )
+                except DomainValidationError:
+                    logger.warning(
+                        "Job %s could not transition to failed — skipping.",
+                        job.public_id,
+                    )
+                    return
                 record_result(
                     db,
                     job.id,
@@ -325,13 +382,6 @@ class BaseRunner(ABC):
                         "wall_time_s": round(elapsed, 2),
                         "exit_code": exit_code,
                     },
-                )
-                transition_status(
-                    db,
-                    job.id,
-                    "failed",
-                    exit_code=exit_code,
-                    failure_reason=failure_reason,
                 )
 
         except Exception:

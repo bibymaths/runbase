@@ -97,16 +97,22 @@ class TestMakePreexec:
             assert preexec is None
 
     def test_preexec_sets_limits(self) -> None:
-        """Verify the preexec function calls setrlimit."""
+        """Verify the preexec function calls setrlimit without changing real limits."""
         import platform
+
         if platform.system() != "Linux":
             pytest.skip("rlimit tests only run on Linux")
 
-        preexec = BaseRunner._make_preexec(timeout_seconds=120)
-        assert callable(preexec)
-        # The function should not raise when called
-        # (it sets limits on the current process — acceptable in tests)
-        preexec()
+        import resource as resource_module
+
+        # Patch setrlimit on the actual resource module so we verify the calls
+        # without applying real limits to the pytest process.
+        with patch.object(resource_module, "setrlimit") as mock_setrlimit:
+            preexec = BaseRunner._make_preexec(timeout_seconds=120)
+            assert callable(preexec)
+            preexec()
+
+        assert mock_setrlimit.called
 
 
 # ── Idempotent transitions ──────────────────────────────────────────────────
@@ -236,6 +242,17 @@ class TestRecordResult:
         finally:
             db.close()
 
+    def test_record_result_missing_job_raises(self) -> None:
+        """record_result raises NotFoundError for an unknown job_id."""
+        from app.core.errors import NotFoundError
+
+        db = _get_db_session()
+        try:
+            with pytest.raises(NotFoundError):
+                job_service.record_result(db, "nonexistent-job-id", success=True)
+        finally:
+            db.close()
+
 
 # ── Batch worker ────────────────────────────────────────────────────────────
 
@@ -256,6 +273,20 @@ class TestBatchWorker:
         sig = inspect.signature(run_batch)
         assert "batch_size" in sig.parameters
         assert "max_workers" in sig.parameters
+
+    def test_run_batch_zero_raises(self) -> None:
+        """run_batch raises ValueError for batch_size=0."""
+        from app.workers import run_batch
+
+        with pytest.raises(ValueError, match="positive integer"):
+            run_batch(batch_size=0)
+
+    def test_run_batch_negative_raises(self) -> None:
+        """run_batch raises ValueError for batch_size < 0."""
+        from app.workers import run_batch
+
+        with pytest.raises(ValueError, match="positive integer"):
+            run_batch(batch_size=-1)
 
 
 # ── Scheduler cancel/status ─────────────────────────────────────────────────
@@ -341,7 +372,10 @@ class TestConfigSettings:
         assert hasattr(settings, "seashells_enabled")
         assert hasattr(settings, "seashells_url")
         assert isinstance(settings.seashells_enabled, bool)
-        assert settings.seashells_url.startswith("https://")
+        # Check the URL is a non-empty string; don't assert protocol so the
+        # test remains valid when overridden via environment variables.
+        assert isinstance(settings.seashells_url, str)
+        assert settings.seashells_url
 
 
 # ── Runner exports ──────────────────────────────────────────────────────────

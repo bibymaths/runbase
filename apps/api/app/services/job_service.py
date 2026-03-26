@@ -161,7 +161,15 @@ def record_result(
     metrics: dict | None = None,
     result_data: dict | None = None,
 ) -> JobResult:
-    """Create (or update) a :class:`JobResult` record for a job."""
+    """Create (or update) a :class:`JobResult` record for a job.
+
+    Raises :class:`~app.core.errors.NotFoundError` if the job does not exist,
+    keeping the service API consistent with all other entry points.
+    """
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if job is None:
+        raise NotFoundError("Job not found.")
+
     result = db.query(JobResult).filter(JobResult.job_id == job_id).first()
     if result is not None:
         result.completed_successfully = success

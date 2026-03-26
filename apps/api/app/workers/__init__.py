@@ -78,8 +78,16 @@ def run_batch(batch_size: int | None = None, max_workers: int = 4) -> int:
 
     Returns the number of jobs dispatched.  Useful for cron-style
     execution or CI pipelines.
+
+    Raises ``ValueError`` if *batch_size* is zero or negative.
     """
-    size = batch_size or settings.batch_size
+    if batch_size is None:
+        size = settings.batch_size
+    else:
+        size = batch_size
+
+    if size <= 0:
+        raise ValueError(f"batch_size must be a positive integer, got {size}.")
     db_url = settings.database_url
     scheduler = LocalScheduler(db_url=db_url, max_workers=max_workers)
 
