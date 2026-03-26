@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -20,7 +20,7 @@ class BaseRepository:
 
     # -- helpers -----------------------------------------------------------
 
-    def _count(self, model: type[M], *filters) -> int:  # noqa: ANN002
+    def _count(self, model: type[M], *filters: Any) -> int:
         q = select(func.count()).select_from(model)
         for f in filters:
             q = q.where(f)

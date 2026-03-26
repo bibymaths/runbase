@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.models.settings import UserPreference
 from app.models.user import User
 
@@ -15,7 +17,7 @@ class UserRepository(BaseRepository):
     def get_by_email(self, email: str) -> User | None:
         return self.db.query(User).filter(User.email == email).first()
 
-    def create(self, **kwargs) -> User:  # noqa: ANN003
+    def create(self, **kwargs: Any) -> User:
         user = User(**kwargs)
         self.db.add(user)
         return self._commit_and_refresh(user)
@@ -27,7 +29,7 @@ class UserRepository(BaseRepository):
             .first()
         )
 
-    def upsert_preference(self, user_id: str, **fields) -> UserPreference:  # noqa: ANN003
+    def upsert_preference(self, user_id: str, **fields: Any) -> UserPreference:
         pref = self.get_preference(user_id)
         if pref is None:
             pref = UserPreference(user_id=user_id, **fields)

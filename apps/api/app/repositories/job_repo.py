@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from sqlalchemy import func
 
 from app.models.job import Job, JobEvent, JobInput, JobLog, JobResult
@@ -46,7 +48,7 @@ class JobRepository(BaseRepository):
         q = q.order_by(sort_col.asc() if order == "asc" else sort_col.desc())
         return q.offset((page - 1) * per_page).limit(per_page).all()
 
-    def create(self, **kwargs) -> Job:  # noqa: ANN003
+    def create(self, **kwargs: Any) -> Job:
         job = Job(**kwargs)
         self.db.add(job)
         self.db.flush()
@@ -57,7 +59,7 @@ class JobRepository(BaseRepository):
 
     # -- JobInput ----------------------------------------------------------
 
-    def create_input(self, **kwargs) -> JobInput:  # noqa: ANN003
+    def create_input(self, **kwargs: Any) -> JobInput:
         inp = JobInput(**kwargs)
         self.db.add(inp)
         return inp
@@ -67,7 +69,7 @@ class JobRepository(BaseRepository):
 
     # -- JobEvent ----------------------------------------------------------
 
-    def create_event(self, **kwargs) -> JobEvent:  # noqa: ANN003
+    def create_event(self, **kwargs: Any) -> JobEvent:
         event = JobEvent(**kwargs)
         self.db.add(event)
         return event
@@ -90,7 +92,7 @@ class JobRepository(BaseRepository):
         )
         return (max_index + 1) if max_index is not None else 0
 
-    def create_log(self, **kwargs) -> JobLog:  # noqa: ANN003
+    def create_log(self, **kwargs: Any) -> JobLog:
         log_entry = JobLog(**kwargs)
         self.db.add(log_entry)
         return self._commit_and_refresh(log_entry)
@@ -114,7 +116,7 @@ class JobRepository(BaseRepository):
     def get_result(self, job_id: str) -> JobResult | None:
         return self.db.query(JobResult).filter(JobResult.job_id == job_id).first()
 
-    def create_result(self, **kwargs) -> JobResult:  # noqa: ANN003
+    def create_result(self, **kwargs: Any) -> JobResult:
         result = JobResult(**kwargs)
         self.db.add(result)
         return self._commit_and_refresh(result)

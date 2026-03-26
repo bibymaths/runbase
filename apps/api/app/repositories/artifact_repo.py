@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.models.artifact import Artifact
 
 from .base import BaseRepository
@@ -19,7 +21,7 @@ class ArtifactRepository(BaseRepository):
             .all()
         )
 
-    def create(self, **kwargs) -> Artifact:  # noqa: ANN003
+    def create(self, **kwargs: Any) -> Artifact:
         artifact = Artifact(**kwargs)
         self.db.add(artifact)
         return self._commit_and_refresh(artifact)

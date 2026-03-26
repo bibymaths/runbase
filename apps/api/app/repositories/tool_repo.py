@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.models.tool import Tool, ToolVersion
 
 from .base import BaseRepository
@@ -26,12 +28,12 @@ class ToolRepository(BaseRepository):
             filters.append(Tool.is_active.is_(True))
         return self._count(Tool, *filters)
 
-    def create(self, **kwargs) -> Tool:  # noqa: ANN003
+    def create(self, **kwargs: Any) -> Tool:
         tool = Tool(**kwargs)
         self.db.add(tool)
         return self._commit_and_refresh(tool)
 
-    def update(self, tool: Tool, **fields) -> Tool:  # noqa: ANN003
+    def update(self, tool: Tool, **fields: Any) -> Tool:
         for k, v in fields.items():
             setattr(tool, k, v)
         return self._commit_and_refresh(tool)
@@ -44,7 +46,7 @@ class ToolRepository(BaseRepository):
             .all()
         )
 
-    def create_version(self, **kwargs) -> ToolVersion:  # noqa: ANN003
+    def create_version(self, **kwargs: Any) -> ToolVersion:
         version = ToolVersion(**kwargs)
         self.db.add(version)
         return self._commit_and_refresh(version)
