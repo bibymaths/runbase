@@ -1,0 +1,211 @@
+"""Job lifecycle service — submit, cancel, retry, status transitions."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlalchemy.orm import Session
+
+from app.core.errors import ConflictError, DomainValidationError, NotFoundError
+from app.models.job import Job, JobEvent, JobInput
+from app.models.tool import Tool
+
+# Valid status transitions: source -> set of allowed targets
+_VALID_TRANSITIONS: dict[str, set[str]] = {
+    "pending": {"queued", "cancelled"},
+    "queued": {"running", "cancelled"},
+    "running": {"succeeded", "failed", "cancelled", "timed_out"},
+}
+
+# Map of status -> timestamp field to set on transition
+_TIMESTAMP_FIELDS: dict[str, str] = {
+    "queued": "queued_at",
+    "running": "started_at",
+    "succeeded": "finished_at",
+    "failed": "finished_at",
+    "cancelled": "cancelled_at",
+    "timed_out": "finished_at",
+}
+
+
+def _generate_public_id() -> str:
+    """Generate an 8-character random hex public identifier."""
+    return uuid4().hex[:8]
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def submit_job(
+    db: Session,
+    tool_slug: str,
+    input_json: dict | None = None,
+    user_id: str | None = None,
+    submit_source: str = "api",
+    timeout_seconds: int | None = None,
+    tool_version_id: str | None = None,
+) -> Job:
+    """Create a new job for the given tool.
+
+    Validates the tool exists and is active, creates the Job row,
+    an associated JobInput, and an initial ``job.submitted`` event.
+    """
+    tool = db.query(Tool).filter(Tool.slug == tool_slug).first()
+    if not tool:
+        raise NotFoundError(f"Tool '{tool_slug}' not found.")
+    if not tool.is_active:
+        raise DomainValidationError(f"Tool '{tool_slug}' is not active.")
+
+    job = Job(
+        public_id=_generate_public_id(),
+        tool_id=tool.id,
+        tool_version_id=tool_version_id,
+        user_id=user_id,
+        submit_source=submit_source,
+        timeout_seconds=timeout_seconds,
+    )
+    db.add(job)
+    db.flush()
+
+    job_input = JobInput(job_id=job.id, input_json=input_json)
+    db.add(job_input)
+
+    event = JobEvent(
+        job_id=job.id,
+        level="info",
+        event_type="job.submitted",
+        message="Job submitted via API.",
+    )
+    db.add(event)
+
+    db.commit()
+    db.refresh(job)
+    return job
+
+
+def cancel_job(db: Session, public_id: str, reason: str | None = None) -> Job:
+    """Cancel a job that is still pending, queued, or running."""
+    job = get_job_detail(db, public_id)
+    if job is None:
+        raise NotFoundError("Job not found.")
+
+    cancellable = {"pending", "queued", "running"}
+    if job.status not in cancellable:
+        raise ConflictError(f"Cannot cancel job in '{job.status}' state.")
+
+    job.status = "cancelled"
+    job.cancelled_at = _now_iso()
+
+    event = JobEvent(
+        job_id=job.id,
+        level="warn",
+        event_type="job.cancelled",
+        message=reason or "Job cancelled by user.",
+    )
+    db.add(event)
+    db.commit()
+    db.refresh(job)
+    return job
+
+
+def retry_job(db: Session, public_id: str) -> Job:
+    """Create a new job from the same inputs as the original."""
+    original = get_job_detail(db, public_id)
+    if original is None:
+        raise NotFoundError("Job not found.")
+
+    retryable = {"failed", "cancelled", "timed_out"}
+    if original.status not in retryable:
+        raise ConflictError("Only failed/cancelled/timed_out jobs can be retried.")
+
+    new_job = Job(
+        public_id=_generate_public_id(),
+        tool_id=original.tool_id,
+        tool_version_id=original.tool_version_id,
+        user_id=original.user_id,
+        submit_source="retry",
+    )
+    db.add(new_job)
+    db.flush()
+
+    for inp in original.inputs:
+        db.add(
+            JobInput(
+                job_id=new_job.id,
+                input_json=inp.input_json,
+                normalized_cli_args_json=inp.normalized_cli_args_json,
+            )
+        )
+
+    event = JobEvent(
+        job_id=new_job.id,
+        level="info",
+        event_type="job.retried",
+        message=f"Retry of job {original.public_id}.",
+    )
+    db.add(event)
+
+    original.retry_count = (original.retry_count or 0) + 1
+    db.commit()
+    db.refresh(new_job)
+    return new_job
+
+
+def get_job_detail(db: Session, public_id: str) -> Job | None:
+    """Fetch a job by its public_id, or return None."""
+    return db.query(Job).filter(Job.public_id == public_id).first()
+
+
+def transition_status(
+    db: Session,
+    job_id: str,
+    new_status: str,
+    *,
+    exit_code: int | None = None,
+    failure_reason: str | None = None,
+    runner_host: str | None = None,
+    working_directory: str | None = None,
+) -> Job:
+    """Move a job to a new status, enforcing valid transitions.
+
+    Updates the appropriate timestamp column and creates a JobEvent.
+    """
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if job is None:
+        raise NotFoundError("Job not found.")
+
+    allowed = _VALID_TRANSITIONS.get(job.status, set())
+    if new_status not in allowed:
+        raise DomainValidationError(
+            f"Invalid transition: '{job.status}' -> '{new_status}'."
+        )
+
+    job.status = new_status
+
+    # Set the timestamp for the new status
+    ts_field = _TIMESTAMP_FIELDS.get(new_status)
+    if ts_field:
+        setattr(job, ts_field, _now_iso())
+
+    # Optional metadata
+    if exit_code is not None:
+        job.exit_code = exit_code
+    if failure_reason is not None:
+        job.failure_reason = failure_reason
+    if runner_host is not None:
+        job.runner_host = runner_host
+    if working_directory is not None:
+        job.working_directory = working_directory
+
+    event = JobEvent(
+        job_id=job.id,
+        level="info" if new_status in ("queued", "running", "succeeded") else "error",
+        event_type=f"job.{new_status}",
+        message=f"Job transitioned to '{new_status}'.",
+    )
+    db.add(event)
+    db.commit()
+    db.refresh(job)
+    return job

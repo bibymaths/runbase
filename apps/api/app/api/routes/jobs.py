@@ -1,18 +1,17 @@
-"""Job routes."""
+"""Job routes — delegates to job_service for business logic."""
 
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.errors import AlgoCellError
 from app.db.session import get_db
 from app.models.artifact import Artifact
-from app.models.job import Job, JobEvent, JobInput, JobLog, JobResult
-from app.models.tool import Tool
+from app.models.job import Job, JobEvent, JobInput, JobResult
 from app.schemas.artifact import ArtifactRead
 from app.schemas.common import Page, PageMeta, SuccessResponse
 from app.schemas.job import (
@@ -25,12 +24,13 @@ from app.schemas.job import (
     JobResultRead,
     JobSummary,
 )
+from app.services import job_service, log_service
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
 def _get_job_or_404(public_id: str, db: Session) -> Job:
-    job = db.query(Job).filter(Job.public_id == public_id).first()
+    job = job_service.get_job_detail(db, public_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found.")
     return job
@@ -74,34 +74,17 @@ def list_jobs(
 
 @router.post("", response_model=JobRead, status_code=201)
 def submit_job(body: JobCreate, db: Session = Depends(get_db)) -> JobRead:
-    tool = db.query(Tool).filter(Tool.slug == body.tool_slug).first()
-    if not tool:
-        raise HTTPException(status_code=404, detail="Tool not found.")
-
-    job = Job(
-        tool_id=tool.id,
-        tool_version_id=body.tool_version_id,
-        submit_source=body.submit_source,
-        timeout_seconds=body.timeout_seconds,
-    )
-    db.add(job)
-    db.flush()
-
-    if body.input_json is not None:
-        job_input = JobInput(job_id=job.id, input_json=body.input_json)
-        db.add(job_input)
-
-    # Initial event
-    event = JobEvent(
-        job_id=job.id,
-        level="info",
-        event_type="job.submitted",
-        message="Job submitted via API.",
-    )
-    db.add(event)
-
-    db.commit()
-    db.refresh(job)
+    try:
+        job = job_service.submit_job(
+            db=db,
+            tool_slug=body.tool_slug,
+            input_json=body.input_json,
+            submit_source=body.submit_source,
+            timeout_seconds=body.timeout_seconds,
+            tool_version_id=body.tool_version_id,
+        )
+    except AlgoCellError:
+        raise
     return JobRead.model_validate(job)
 
 
@@ -117,58 +100,20 @@ def cancel_job(
     body: JobCancel | None = None,
     db: Session = Depends(get_db),
 ) -> SuccessResponse:
-    job = _get_job_or_404(public_id, db)
-    terminal = {"succeeded", "failed", "cancelled", "timed_out"}
-    if job.status in terminal:
-        raise HTTPException(status_code=409, detail="Job already in terminal state.")
-    job.status = "cancelled"
-    job.cancelled_at = datetime.now(timezone.utc).isoformat()
     reason = body.reason if body else None
-    event = JobEvent(
-        job_id=job.id,
-        level="warn",
-        event_type="job.cancelled",
-        message=reason or "Job cancelled by user.",
-    )
-    db.add(event)
-    db.commit()
+    try:
+        job_service.cancel_job(db, public_id, reason=reason)
+    except AlgoCellError:
+        raise
     return SuccessResponse(message="Job cancelled.")
 
 
 @router.post("/{public_id}/retry", response_model=JobRead, status_code=201)
 def retry_job(public_id: str, db: Session = Depends(get_db)) -> JobRead:
-    original = _get_job_or_404(public_id, db)
-    if original.status not in {"failed", "cancelled", "timed_out"}:
-        raise HTTPException(status_code=409, detail="Only failed/cancelled/timed_out jobs can be retried.")
-
-    new_job = Job(
-        tool_id=original.tool_id,
-        tool_version_id=original.tool_version_id,
-        user_id=original.user_id,
-        submit_source="retry",
-    )
-    db.add(new_job)
-    db.flush()
-
-    # Copy inputs
-    for inp in original.inputs:
-        db.add(JobInput(
-            job_id=new_job.id,
-            input_json=inp.input_json,
-            normalized_cli_args_json=inp.normalized_cli_args_json,
-        ))
-
-    event = JobEvent(
-        job_id=new_job.id,
-        level="info",
-        event_type="job.retried",
-        message=f"Retry of job {original.public_id}.",
-    )
-    db.add(event)
-
-    original.retry_count = (original.retry_count or 0) + 1
-    db.commit()
-    db.refresh(new_job)
+    try:
+        new_job = job_service.retry_job(db, public_id)
+    except AlgoCellError:
+        raise
     return JobRead.model_validate(new_job)
 
 
@@ -196,14 +141,14 @@ def get_job_artifacts(public_id: str, db: Session = Depends(get_db)) -> list[Art
 
 
 @router.get("/{public_id}/logs", response_model=list[JobLogRead])
-def get_job_logs(public_id: str, db: Session = Depends(get_db)) -> list[JobLogRead]:
+def get_job_logs(
+    public_id: str,
+    stream: str | None = Query(None),
+    after_chunk: int | None = Query(None),
+    db: Session = Depends(get_db),
+) -> list[JobLogRead]:
     job = _get_job_or_404(public_id, db)
-    rows = (
-        db.query(JobLog)
-        .filter(JobLog.job_id == job.id)
-        .order_by(JobLog.chunk_index)
-        .all()
-    )
+    rows = log_service.get_logs(db, job.id, stream_type=stream, after_chunk=after_chunk)
     return [JobLogRead.model_validate(r) for r in rows]
 
 

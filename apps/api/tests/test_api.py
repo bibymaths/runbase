@@ -101,7 +101,7 @@ class TestJobs:
         assert r.status_code == 201
         job = r.json()
         assert job["status"] == "pending"
-        assert len(job["public_id"]) == 12
+        assert len(job["public_id"]) == 8
 
         # Get detail
         r2 = client.get(f"/jobs/{job['public_id']}")
