@@ -95,6 +95,29 @@ class PythonPypiRunner(BaseRunner):
     # ------------------------------------------------------------------
 
     @staticmethod
+    def validate_config(tool: Tool) -> list[str]:
+        """Validate that *tool* has a complete configuration for this runner.
+
+        Returns a list of human-readable problem strings.  An empty list
+        means the configuration is valid.
+
+        Parameters
+        ----------
+        tool:
+            The :class:`~app.models.tool.Tool` instance to validate.
+        """
+        problems: list[str] = []
+        if not tool.package_name and not tool.entrypoint:
+            problems.append(
+                "package_name or entrypoint is required for python/pypi tools"
+            )
+        if not tool.default_command_template and not tool.entrypoint:
+            problems.append(
+                "either default_command_template or entrypoint must be set"
+            )
+        return problems
+
+    @staticmethod
     def _is_importable(package_name: str) -> bool:
         """Return True if *package_name* can be imported."""
         try:

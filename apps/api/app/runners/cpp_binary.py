@@ -97,3 +97,26 @@ class CppBinaryRunner(BaseRunner):
                     collected.append(p)
 
         return collected
+
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def validate_config(tool: Tool) -> list[str]:
+        """Validate that *tool* has a complete configuration for this runner.
+
+        Returns a list of human-readable problem strings.  An empty list
+        means the configuration is valid.
+
+        Parameters
+        ----------
+        tool:
+            The :class:`~app.models.tool.Tool` instance to validate.
+        """
+        problems: list[str] = []
+        if not tool.executable_path:
+            problems.append(
+                "executable_path is required for cpp/binary tools"
+            )
+        return problems
