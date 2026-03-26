@@ -56,7 +56,11 @@ psql -U algocell -d algocell -f packages/db/schema.sql
 - JSON columns use `JSONB` in `schema.sql` and in the Alembic migration
   (with a `with_variant(sa.JSON(), "sqlite")` fallback so tests continue to
   work).  The ORM models keep `JSON` for SQLite compatibility; when running
-  against PostgreSQL the column is JSONB via the migration.
+  against PostgreSQL the column is JSONB via the migration.  In production
+  PostgreSQL, JSONB provides binary storage, deduplication, indexing, and
+  faster operator support compared to plain JSON — this benefit is fully
+  realised at the database level regardless of the `JSON` ORM type used for
+  Python-side mapping.
 - `schema.sql` is the authoritative source of truth for the production schema.
   The Alembic migration (`0001_baseline`) is kept in sync with it.  Where the
   ORM types differ from the SQL DDL (e.g. `String` vs `TIMESTAMPTZ`) this is
