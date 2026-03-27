@@ -256,10 +256,12 @@ def stream_job_logs(
     def _event_generator():
         last_chunk = -1
         while True:
-            # Re-query with a fresh reference to avoid stale session state
+            # Expire all ORM objects so the next queries read fresh data from the DB.
+            db.expire_all()
+
             current_job = db.query(Job).filter(Job.id == job_id).first()
             if current_job is None:
-                yield "event: error\ndata: {\"detail\": \"job not found\"}\n\n"
+                yield 'event: error\ndata: {"detail": "job not found"}\n\n'
                 return
 
             chunks = log_service.get_logs(

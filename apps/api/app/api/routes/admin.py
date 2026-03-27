@@ -75,16 +75,11 @@ def stats(db: Session = Depends(get_db)) -> dict:
 )
 def requeue_failed(db: Session = Depends(get_db)) -> SuccessResponse:
     """Bulk-requeue all failed jobs by resetting their status to ``pending``."""
-    updated = (
+    count = (
         db.query(Job)
         .filter(Job.status == "failed")
-        .all()
+        .update({"status": "pending", "failure_reason": None}, synchronize_session=False)
     )
-    count = 0
-    for job in updated:
-        job.status = "pending"
-        job.failure_reason = None
-        count += 1
     db.commit()
     return SuccessResponse(message=f"Requeued {count} failed job(s).")
 
