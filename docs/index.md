@@ -1,0 +1,110 @@
+# AlgoCell
+
+**A modular computation-job platform for scientific algorithms.**
+
+AlgoCell lets you register external tools (Python scripts, PyPI packages, C++ binaries), submit jobs against them through a REST API, and track execution — logs, events, artifacts — from a clean web interface.
+
+---
+
+## What AlgoCell provides
+
+| Capability | Summary |
+|---|---|
+| **Tool registry** | Register Python or C++ programs with input schemas, versioning, and artifact rules |
+| **Job lifecycle** | Submit → queue → run → succeed/fail with full status tracking |
+| **Pluggable runners** | Execute tools as local processes, PyPI packages, git submodules, or pre-compiled binaries |
+| **Schedulers** | Local thread-pool scheduler; SLURM adapter for HPC clusters |
+| **Artifact management** | Collect, store, and download output files with metadata and integrity hashes |
+| **Live log streaming** | Server-Sent Events endpoint for real-time stdout/stderr |
+| **Web interface** | Next.js dashboard for browsing tools, monitoring jobs, and downloading results |
+
+---
+
+## Quick start
+
+### 1. Start PostgreSQL
+
+```bash
+cd infra
+docker compose up -d
+```
+
+### 2. Start the API
+
+```bash
+cd apps/api
+uv venv && uv pip install -e ".[dev]"
+cp ../../infra/.env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+API docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+
+### 3. Start the frontend
+
+```bash
+cd apps/web
+npm install
+echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
+npm run dev
+```
+
+Frontend: [http://localhost:3000](http://localhost:3000)
+
+---
+
+## Repository layout
+
+```text
+apps/
+  api/          FastAPI backend (Python 3.12)
+  web/          Next.js frontend (TypeScript)
+
+packages/
+  db/           SQL schema and migration notes
+
+tools/
+  examples/     Example tool integrations (Python, C++)
+
+infra/
+  docker-compose.yml    PostgreSQL via Docker
+  .env.example          Environment template
+
+docs/                   This documentation (MkDocs Material)
+```
+
+---
+
+## Core concepts
+
+**Tool**
+:   A registered computation program — Python or C++ — with metadata, input/output schemas, and version history.
+
+**Job**
+:   A single execution of a tool. Tracks status, logs, lifecycle events, and output artifacts.
+
+**Runner**
+:   A backend that prepares and executes a tool. Four built-in types: local process, PyPI package, git submodule, C++ binary.
+
+**Scheduler**
+:   Dispatches jobs to runners. Ships with a local thread-pool scheduler and a SLURM adapter stub.
+
+**Artifact**
+:   An output file produced by a job, stored with metadata (MIME type, size, SHA-256) and downloadable via the API.
+
+---
+
+## Documentation sections
+
+| Section | What it covers |
+|---|---|
+| [Architecture](architecture.md) | System overview, component diagram, request flow |
+| [Data Model](data-model.md) | PostgreSQL schema, table relationships, indexes |
+| [API Contract](api-contract.md) | REST endpoints, request/response examples |
+| [Execution Backend](execution-backend.md) | Runners, schedulers, workers, process isolation |
+| [Tool Integration](tool-integration.md) | Registering tools, runner selection matrix, tool.json format |
+| [Frontend](frontend.md) | Next.js pages, components, data fetching |
+| [Theming](theming.md) | Dark mode, accent colors, particles background |
+| [Deployment](deployment.md) | Local setup, Docker, production configuration |
+| [Testing](testing.md) | Test infrastructure, fixtures, running tests |
+| [Contributing](contributing.md) | Code style, commit conventions, PR workflow |

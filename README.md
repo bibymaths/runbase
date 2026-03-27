@@ -6,19 +6,20 @@ A modular platform for submitting, tracking, and managing computation jobs backe
 
 ```
 apps/
-  api/        — FastAPI backend (Python 3.12)
-  web/        — Next.js frontend (TypeScript)
+  api/        FastAPI backend (Python 3.12)
+  web/        Next.js frontend (TypeScript)
 
 packages/
-  db/         — SQL schema + migration notes
-  ui/         — Shared UI component library (future)
+  db/         SQL schema and migration notes
 
 tools/
-  examples/   — Example tool integrations (Python, C++)
+  examples/   Example tool integrations (Python, C++)
 
 infra/
-  docker-compose.yml   — PostgreSQL via Docker
-  .env.example         — Environment template
+  docker-compose.yml   PostgreSQL via Docker
+  .env.example         Environment template
+
+docs/                  MkDocs Material documentation
 ```
 
 ## Quick start
@@ -52,6 +53,13 @@ npm run dev
 
 Frontend: <http://localhost:3000>
 
+### 4. Start a worker (optional)
+
+```bash
+cd apps/api
+python -m app.workers
+```
+
 ## Core concepts
 
 | Concept | Description |
@@ -61,3 +69,51 @@ Frontend: <http://localhost:3000>
 | **Runner** | A backend that executes a tool (local process, PyPI package, git submodule, C++ binary) |
 | **Scheduler** | Dispatches jobs to runners (local in-process queue or SLURM adapter) |
 | **Artifact** | An output file produced by a job, stored with metadata and downloadable via the API |
+
+## Architecture
+
+```
+┌───────────┐     HTTP / SSE     ┌───────────────────────────────┐
+│  Next.js  │ ◄────────────────► │         FastAPI API           │
+│  Frontend │                    │  Routes → Services → Repos    │
+└───────────┘                    │  Runners ← Scheduler ← Worker │
+                                 └──────────────┬────────────────┘
+                                                │
+                              ┌─────────────────┼─────────────────┐
+                              │                 │                 │
+                         PostgreSQL       Local storage     Tool processes
+```
+
+**Runners** execute tool processes in isolated working directories with sanitized environments and resource limits. Four built-in runners cover Python (submodule, PyPI) and C++ (submodule, binary) tools.
+
+**Schedulers** dispatch jobs to runners. The local scheduler uses a thread pool; the SLURM adapter generates HPC batch commands.
+
+**Workers** poll the scheduler in a continuous loop or process a fixed batch and exit.
+
+## Documentation
+
+Full documentation is built with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/).
+
+```bash
+pip install mkdocs-material
+mkdocs serve -a 127.0.0.1:8001
+```
+
+Then open <http://localhost:8001> to browse the docs. The docs server uses port 8001 to avoid conflicting with the API on port 8000.
+
+| Section | What it covers |
+|---|---|
+| [Architecture](docs/architecture.md) | System overview, component layers, request flow |
+| [Data Model](docs/data-model.md) | PostgreSQL schema, table relationships, indexes |
+| [API Contract](docs/api-contract.md) | REST endpoints, request/response examples |
+| [Execution Backend](docs/execution-backend.md) | Runners, schedulers, workers, process isolation |
+| [Tool Integration](docs/tool-integration.md) | Registering tools, runner types, extending the platform |
+| [Frontend](docs/frontend.md) | Next.js pages, components, data fetching |
+| [Theming](docs/theming.md) | Dark mode, accent colors, particle background |
+| [Deployment](docs/deployment.md) | Local setup, Docker, production configuration |
+| [Testing](docs/testing.md) | Test infrastructure, fixtures, running tests |
+| [Contributing](docs/contributing.md) | Code style, commit conventions, PR workflow |
+
+## License
+
+See [LICENSE](LICENSE) for details.
