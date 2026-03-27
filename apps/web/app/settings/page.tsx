@@ -20,13 +20,14 @@ export default function SettingsPage() {
   const updatePrefs = useUpdatePreferences();
 
   const userPrefs = prefs as UserPreference | undefined;
-  const [particlesEnabled, setParticlesEnabled] = useState(
-    userPrefs?.particles_enabled ?? true
-  );
+  // Initialize to true; sync from API once loaded
+  const [particlesEnabled, setParticlesEnabled] = useState(true);
 
   useEffect(() => setMounted(true), []);
   useEffect(() => {
-    if (userPrefs) setParticlesEnabled(userPrefs.particles_enabled ?? true);
+    if (userPrefs?.particles_enabled !== undefined) {
+      setParticlesEnabled(userPrefs.particles_enabled);
+    }
   }, [userPrefs]);
 
   if (!mounted) return null;
@@ -36,8 +37,10 @@ export default function SettingsPage() {
     try {
       await updatePrefs.mutateAsync({ particles_enabled: enabled });
       toast.success("Preferences saved");
-    } catch {
-      // silently ignore if API unavailable
+    } catch (err) {
+      toast.error((err as Error).message ?? "Failed to save preferences");
+      // Revert optimistic update on error
+      setParticlesEnabled(!enabled);
     }
   };
 

@@ -71,10 +71,7 @@ export default function AdminPage() {
   });
 
   const requeueMut = useMutation({
-    mutationFn: () =>
-      fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/admin/requeue-failed`, {
-        method: "POST",
-      }).then((r) => r.json()),
+    mutationFn: api.requeueFailedJobs,
     onSuccess: () => {
       toast.success("Failed jobs requeued");
       qc.invalidateQueries({ queryKey: ["failed-jobs"] });

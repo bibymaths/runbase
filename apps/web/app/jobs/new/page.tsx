@@ -31,8 +31,8 @@ function NewJobForm() {
     try {
       JSON.parse(val);
       setJsonError("");
-    } catch {
-      setJsonError("Invalid JSON");
+    } catch (err) {
+      setJsonError(`Invalid JSON: ${(err as SyntaxError).message}`);
     }
   };
 

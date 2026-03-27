@@ -40,6 +40,12 @@ function MetaCard({ label, value }: { label: string; value: string }) {
   );
 }
 
+const STREAM_COLORS: Record<string, string> = {
+  stderr: "text-red-400",
+  system: "text-yellow-400/70",
+  stdout: "",
+};
+
 function LogViewer({
   job,
   logs,
@@ -116,13 +122,7 @@ function LogViewer({
           {filtered.map((l: JobLog) => (
             <div
               key={l.id}
-              className={
-                l.stream_type === "stderr"
-                  ? "text-red-400"
-                  : l.stream_type === "system"
-                    ? "text-yellow-400/70"
-                    : ""
-              }
+              className={STREAM_COLORS[l.stream_type] ?? ""}
             >
               <span className="text-gray-600 mr-2 select-none">
                 [{l.stream_type}]

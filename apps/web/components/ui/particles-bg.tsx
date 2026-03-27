@@ -80,12 +80,16 @@ export function ParticlesBg() {
       animRef.current = requestAnimationFrame(draw);
     };
 
+    let resizeTimer: ReturnType<typeof setTimeout>;
     const handleResize = () => {
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = w;
-      canvas.height = h;
-      particles = createParticles(COUNT, w, h);
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        w = window.innerWidth;
+        h = window.innerHeight;
+        canvas.width = w;
+        canvas.height = h;
+        particles = createParticles(COUNT, w, h);
+      }, 150);
     };
 
     window.addEventListener("resize", handleResize);
@@ -93,6 +97,7 @@ export function ParticlesBg() {
 
     return () => {
       window.removeEventListener("resize", handleResize);
+      clearTimeout(resizeTimer);
       cancelAnimationFrame(animRef.current);
     };
   }, [resolvedTheme]);
