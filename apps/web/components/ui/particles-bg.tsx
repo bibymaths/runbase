@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 
 interface Particle {
@@ -27,8 +27,14 @@ export function ParticlesBg() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { resolvedTheme } = useTheme();
   const animRef = useRef<number>(0);
+  const [mounted, setMounted] = useState(false);  // ← add this
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;  // ← guard the animation effect too
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -39,7 +45,7 @@ export function ParticlesBg() {
     canvas.width = w;
     canvas.height = h;
 
-    const COUNT = Math.min(60, Math.floor((w * h) / 20000));
+    const COUNT = Math.min(300, Math.floor((w * h) / 200));
     let particles = createParticles(COUNT, w, h);
 
     const color = resolvedTheme === "dark" ? "20, 184, 166" : "13, 148, 136";
@@ -60,7 +66,6 @@ export function ParticlesBg() {
         ctx.fill();
       }
 
-      // draw connecting lines for nearby particles
       for (let i = 0; i < particles.length; i++) {
         for (let j = i + 1; j < particles.length; j++) {
           const dx = particles[i].x - particles[j].x;
@@ -88,7 +93,6 @@ export function ParticlesBg() {
         h = window.innerHeight;
         canvas.width = w;
         canvas.height = h;
-        // Recompute particle count based on new viewport area
         const newCount = Math.min(60, Math.floor((w * h) / 20000));
         particles = createParticles(newCount, w, h);
       }, 150);
@@ -102,7 +106,9 @@ export function ParticlesBg() {
       clearTimeout(resizeTimer);
       cancelAnimationFrame(animRef.current);
     };
-  }, [resolvedTheme]);
+  }, [resolvedTheme, mounted]);  // ← add mounted to deps
+
+  if (!mounted) return null;
 
   return (
     <canvas
