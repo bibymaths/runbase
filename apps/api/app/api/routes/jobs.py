@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
-import time
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -32,8 +33,11 @@ from app.services import job_service, log_service
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
-# Allowed sort columns to prevent SQL injection via dynamic attribute lookup
-_SORTABLE_COLUMNS = {"created_at", "started_at", "finished_at", "status", "tool_id"}
+# Allowed sort columns exposed as a Literal type for automatic 422 validation
+JobSortField = Literal["created_at", "started_at", "finished_at", "status", "tool_id"]
+
+# Stream types polled when no stream filter is provided
+_ALL_STREAMS = ("stdout", "stderr", "system")
 
 
 def _get_job_or_404(public_id: str, db: Session) -> Job:
@@ -54,14 +58,11 @@ def list_jobs(
     per_page: int = Query(20, ge=1, le=100, description="Items per page."),
     status: JobStatusFilter | None = Query(None, description="Filter by job status."),
     tool_id: str | None = Query(None, description="Filter by tool UUID."),
-    sort: str = Query("created_at", description="Column to sort by."),
+    sort: JobSortField = Query("created_at", description="Column to sort by."),
     order: str = Query("desc", pattern="^(asc|desc)$", description="Sort direction."),
     db: Session = Depends(get_db),
 ) -> Page[JobSummary]:
     """List jobs with optional status / tool filtering and sort control."""
-    if sort not in _SORTABLE_COLUMNS:
-        sort = "created_at"
-
     q = db.query(Job)
     if status:
         q = q.filter(Job.status == status)
@@ -70,7 +71,7 @@ def list_jobs(
 
     total = q.with_entities(func.count(Job.id)).scalar() or 0
 
-    sort_col = getattr(Job, sort, Job.created_at)
+    sort_col = getattr(Job, sort)
     q = q.order_by(sort_col.asc() if order == "asc" else sort_col.desc())
 
     rows = q.offset((page - 1) * per_page).limit(per_page).all()
@@ -229,14 +230,17 @@ def get_job_logs(
         "Server-Sent Events endpoint that streams new log chunks as they arrive. "
         "Each event is a JSON-encoded ``JobLogRead`` object. "
         "The stream terminates automatically when the job reaches a terminal state "
-        "(succeeded, failed, cancelled, timed_out)."
+        "(succeeded, failed, cancelled, timed_out). "
+        "When no ``stream`` filter is provided, chunks from all streams are interleaved "
+        "in arrival order. Each stream's cursor is tracked independently to avoid "
+        "missing or duplicating chunks."
     ),
     responses={
         200: {"content": {"text/event-stream": {}}, "description": "SSE log stream"},
         404: {"description": "Job not found"},
     },
 )
-def stream_job_logs(
+async def stream_job_logs(
     public_id: str,
     stream: StreamTypeFilter | None = Query(None, description="Filter to a specific stream."),
     db: Session = Depends(get_db),
@@ -246,6 +250,10 @@ def stream_job_logs(
     The client should set ``Accept: text/event-stream`` and handle reconnection.
     Each SSE ``data:`` line contains a JSON-serialised :class:`JobLogRead` object.
     A final ``event: done`` message is sent when the job finishes.
+
+    Per-stream cursors are maintained so that when multiple streams (stdout, stderr,
+    system) are active simultaneously, no chunks are skipped or re-sent across
+    poll cycles.
     """
     job = _get_job_or_404(public_id, db)
     job_id = job.id
@@ -253,10 +261,14 @@ def stream_job_logs(
     _TERMINAL = {"succeeded", "failed", "cancelled", "timed_out"}
     _POLL_INTERVAL = 1.0  # seconds between DB polls
 
-    def _event_generator():
-        last_chunk = -1
+    # Track the last emitted chunk_index per stream independently to avoid
+    # cross-stream cursor confusion (chunk_index is per job+stream_type).
+    streams_to_poll = (stream,) if stream else _ALL_STREAMS
+    last_chunks: dict[str, int] = {s: -1 for s in streams_to_poll}
+
+    async def _event_generator():
         while True:
-            # Expire all ORM objects so the next queries read fresh data from the DB.
+            # Expire all ORM objects so the next queries read fresh data from DB.
             db.expire_all()
 
             current_job = db.query(Job).filter(Job.id == job_id).first()
@@ -264,19 +276,20 @@ def stream_job_logs(
                 yield 'event: error\ndata: {"detail": "job not found"}\n\n'
                 return
 
-            chunks = log_service.get_logs(
-                db, job_id, stream_type=stream, after_chunk=last_chunk
-            )
-            for chunk in chunks:
-                payload = JobLogRead.model_validate(chunk).model_dump_json()
-                yield f"data: {payload}\n\n"
-                last_chunk = chunk.chunk_index
+            for s in streams_to_poll:
+                chunks = log_service.get_logs(
+                    db, job_id, stream_type=s, after_chunk=last_chunks[s]
+                )
+                for chunk in chunks:
+                    payload = JobLogRead.model_validate(chunk).model_dump_json()
+                    yield f"data: {payload}\n\n"
+                    last_chunks[s] = chunk.chunk_index
 
             if current_job.status in _TERMINAL:
                 yield "event: done\ndata: {}\n\n"
                 return
 
-            time.sleep(_POLL_INTERVAL)
+            await asyncio.sleep(_POLL_INTERVAL)
 
     return StreamingResponse(
         _event_generator(),

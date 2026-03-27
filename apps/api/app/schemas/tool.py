@@ -64,8 +64,16 @@ class ToolCreate(BaseModel):
         }
     )
 
-    slug: str = Field(..., min_length=1, max_length=120, pattern=r"^[a-z0-9][a-z0-9\-]*[a-z0-9]$",
-                      description="URL-safe slug, lowercase alphanumeric with hyphens.")
+    slug: str = Field(
+        ...,
+        min_length=1,
+        max_length=120,
+        pattern=r"^[a-z0-9](?:[a-z0-9.\-]*[a-z0-9])?$",
+        description=(
+            "URL-safe slug: lowercase alphanumeric with optional hyphens and dots "
+            "(must start and end with a letter or digit, e.g. 'blastn-2.14')."
+        ),
+    )
     name: str = Field(..., min_length=1, max_length=200, description="Human-readable display name.")
     description: str | None = Field(None, description="Optional long description.")
     runtime_type: RuntimeType = Field(..., description="Execution runtime.")

@@ -79,6 +79,17 @@ class TestTools:
         r = client.get("/tools/nope")
         assert r.status_code == 404
 
+    def test_create_tool_with_dot_slug(self, client: TestClient) -> None:
+        """Slugs with dots (e.g. version-suffixed tools like blastn-2.14) must be accepted."""
+        r = client.post("/tools", json={
+            "slug": "blastn-2.14",
+            "name": "BLAST+ Nucleotide",
+            "runtime_type": "cpp",
+            "install_mode": "binary",
+        })
+        assert r.status_code == 201
+        assert r.json()["slug"] == "blastn-2.14"
+
     def test_create_tool_version(self, client: TestClient) -> None:
         # Ensure tool exists
         client.post("/tools", json={
@@ -272,6 +283,10 @@ class TestJobs:
 
     def test_list_jobs_invalid_status_rejected(self, client: TestClient) -> None:
         r = client.get("/jobs?status=invalid_status")
+        assert r.status_code == 422
+
+    def test_list_jobs_invalid_sort_rejected(self, client: TestClient) -> None:
+        r = client.get("/jobs?sort=nonexistent_column")
         assert r.status_code == 422
 
     def test_list_jobs_sort_order(self, client: TestClient) -> None:
