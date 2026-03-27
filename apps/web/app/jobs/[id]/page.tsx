@@ -2,141 +2,426 @@
 
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { useJob, useJobLogs, useJobArtifacts, useJobEvents, useCancelJob, useRetryJob } from "@/hooks/use-jobs";
-import type { Job, JobLog, Artifact, JobEvent } from "@/types";
+import { useState } from "react";
+import {
+  useJob,
+  useIncrementalLogs,
+  useJobArtifacts,
+  useJobEvents,
+  useCancelJob,
+  useRetryJob,
+} from "@/hooks/use-jobs";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Job, JobLog, Artifact, JobEvent, JobStatus } from "@/types";
 import { api } from "@/lib/api";
+import { toast } from "sonner";
+import {
+  Download,
+  RefreshCw,
+  XCircle,
+  Terminal,
+  Package,
+  Activity,
+  AlertTriangle,
+} from "lucide-react";
 
-const STATUS_COLORS: Record<string, string> = {
-  pending: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-  queued: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
-  running: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  succeeded: "bg-accent-100 text-accent-800 dark:bg-accent-900 dark:text-accent-200",
-  failed: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-  cancelled: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
-  timed_out: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+const TABS = ["Logs", "Artifacts", "Timeline"] as const;
+type Tab = (typeof TABS)[number];
+
+function MetaCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+      <p className="text-xs text-[hsl(var(--muted-foreground))] uppercase tracking-wider">
+        {label}
+      </p>
+      <p className="mt-1.5 text-sm font-medium truncate">{value}</p>
+    </div>
+  );
+}
+
+const STREAM_COLORS: Record<string, string> = {
+  stderr: "text-red-400",
+  system: "text-yellow-400/70",
+  stdout: "",
 };
+
+function LogViewer({
+  job,
+  logs,
+  isLoading,
+}: {
+  job: Job;
+  logs: JobLog[];
+  isLoading: boolean;
+}) {
+  const [filter, setFilter] = useState<"all" | "stdout" | "stderr" | "system">(
+    "all"
+  );
+
+  // If seashells session is active and job is running, embed iframe
+  if (job.seashells_session_url && job.status === "running") {
+    return (
+      <div>
+        <div className="mb-3 flex items-center gap-2 text-xs text-accent-500">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse" />
+          Live console via seashells.io
+        </div>
+        <iframe
+          src={job.seashells_session_url}
+          className="w-full h-96 rounded-lg border border-[hsl(var(--border))] bg-gray-950"
+          title="Live console"
+        />
+      </div>
+    );
+  }
+
+  const filtered = filter === "all" ? logs : logs.filter((l) => l.stream_type === filter);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        {(["all", "stdout", "stderr", "system"] as const).map((f) => (
+          <button
+            key={f}
+            type="button"
+            onClick={() => setFilter(f)}
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              filter === f
+                ? "bg-accent-500 text-white"
+                : "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] hover:text-accent-500"
+            }`}
+          >
+            {f}
+          </button>
+        ))}
+        <span className="ml-auto text-xs text-[hsl(var(--muted-foreground))]">
+          {filtered.length} line{filtered.length !== 1 ? "s" : ""}
+        </span>
+      </div>
+
+      {isLoading && (
+        <div className="space-y-1.5">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-4 w-full" />
+          ))}
+        </div>
+      )}
+
+      {!isLoading && filtered.length === 0 && (
+        <div className="rounded-lg border border-dashed border-[hsl(var(--border))] p-8 text-center">
+          <Terminal className="mx-auto mb-2 h-6 w-6 text-[hsl(var(--muted-foreground))]" />
+          <p className="text-sm text-[hsl(var(--muted-foreground))]">
+            No logs available.
+          </p>
+        </div>
+      )}
+
+      {!isLoading && filtered.length > 0 && (
+        <div className="rounded-lg border border-[hsl(var(--border))] bg-gray-950 p-4 font-mono text-xs text-green-300 max-h-[500px] overflow-y-auto space-y-0.5 scroll-smooth">
+          {filtered.map((l: JobLog) => (
+            <div
+              key={l.id}
+              className={STREAM_COLORS[l.stream_type] ?? ""}
+            >
+              <span className="text-gray-600 mr-2 select-none">
+                [{l.stream_type}]
+              </span>
+              <span className="whitespace-pre-wrap break-all">{l.content}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ArtifactPanel({ artifacts }: { artifacts: Artifact[] }) {
+  if (artifacts.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-[hsl(var(--border))] p-10 text-center">
+        <Package className="mx-auto mb-2 h-7 w-7 text-[hsl(var(--muted-foreground))]" />
+        <p className="text-sm text-[hsl(var(--muted-foreground))]">
+          No artifacts produced.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {artifacts.map((a: Artifact) => (
+        <div
+          key={a.id}
+          className="flex items-center justify-between rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-medium truncate">{a.file_name}</p>
+              {a.is_primary && (
+                <span className="shrink-0 rounded-full bg-accent-100 dark:bg-accent-900/40 px-2 py-0.5 text-xs font-medium text-accent-700 dark:text-accent-300">
+                  primary
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[hsl(var(--muted-foreground))] mt-0.5">
+              {a.mime_type ?? "unknown"} ·{" "}
+              {a.size_bytes < 1024
+                ? `${a.size_bytes} B`
+                : `${(a.size_bytes / 1024).toFixed(1)} KB`}
+              {a.category ? ` · ${a.category}` : ""}
+            </p>
+          </div>
+          <a
+            href={api.artifactDownloadUrl(a.id)}
+            className="ml-4 shrink-0 inline-flex items-center gap-1.5 rounded-md bg-accent-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-600 transition-colors"
+          >
+            <Download className="h-3 w-3" />
+            Download
+          </a>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const EVENT_LEVEL_COLORS: Record<string, string> = {
+  info: "text-[hsl(var(--muted-foreground))]",
+  warning: "text-yellow-600 dark:text-yellow-400",
+  error: "text-red-600 dark:text-red-400",
+  debug: "text-[hsl(var(--muted-foreground))]/60",
+};
+
+function TimelinePanel({ events }: { events: JobEvent[] }) {
+  if (events.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-[hsl(var(--border))] p-10 text-center">
+        <Activity className="mx-auto mb-2 h-7 w-7 text-[hsl(var(--muted-foreground))]" />
+        <p className="text-sm text-[hsl(var(--muted-foreground))]">
+          No events recorded.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative space-y-0">
+      {events.map((e: JobEvent, idx) => (
+        <div key={e.id} className="flex gap-4 group">
+          <div className="flex flex-col items-center">
+            <div className="h-2 w-2 rounded-full bg-accent-500 mt-1.5 shrink-0" />
+            {idx < events.length - 1 && (
+              <div className="w-px flex-1 bg-[hsl(var(--border))] mt-1" />
+            )}
+          </div>
+          <div className="pb-5 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="text-xs text-[hsl(var(--muted-foreground))] tabular-nums">
+                {new Date(e.created_at).toLocaleTimeString()}
+              </span>
+              <span className="text-xs font-semibold text-accent-500">
+                {e.event_type}
+              </span>
+              {e.level && (
+                <span
+                  className={`text-xs ${EVENT_LEVEL_COLORS[e.level] ?? ""}`}
+                >
+                  [{e.level}]
+                </span>
+              )}
+            </div>
+            {e.message && (
+              <p className="mt-0.5 text-sm text-[hsl(var(--foreground))]">
+                {e.message}
+              </p>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function JobDetailPage() {
   const params = useParams();
   const publicId = params.id as string;
+  const [activeTab, setActiveTab] = useState<Tab>("Logs");
+
   const { data: job, isLoading } = useJob(publicId);
-  const { data: logsData } = useJobLogs(publicId);
+  const j = job as Job | undefined;
+  const { logs, isLoading: logsLoading } = useIncrementalLogs(publicId, j?.status);
   const { data: artifactsData } = useJobArtifacts(publicId);
   const { data: eventsData } = useJobEvents(publicId);
   const cancelMut = useCancelJob();
   const retryMut = useRetryJob();
 
-  const j = job as Job | undefined;
-  const logs = (logsData as JobLog[]) || [];
   const artifacts = (artifactsData as Artifact[]) || [];
   const events = (eventsData as JobEvent[]) || [];
 
-  if (isLoading) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Loading…</p>;
-  if (!j) return <p className="text-sm text-red-500">Job not found.</p>;
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <Skeleton className="h-5 w-16" />
+          <Skeleton className="h-7 w-56" />
+          <Skeleton className="h-6 w-20 rounded-full" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 space-y-2"
+            >
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-4 w-28" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (!j) {
+    return (
+      <div className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/40 dark:border-red-800 p-6 text-center">
+        <AlertTriangle className="mx-auto mb-2 h-6 w-6 text-red-500" />
+        <p className="text-sm text-red-700 dark:text-red-300">
+          Job not found.
+        </p>
+        <Link
+          href="/jobs"
+          className="mt-2 inline-block text-sm text-accent-500 hover:underline"
+        >
+          ← Back to Jobs
+        </Link>
+      </div>
+    );
+  }
 
   const canCancel = ["pending", "queued", "running"].includes(j.status);
   const canRetry = ["failed", "cancelled", "timed_out"].includes(j.status);
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-4">
-        <Link href="/jobs" className="text-sm text-[hsl(var(--muted-foreground))] hover:text-accent-500">← Jobs</Link>
-        <h1 className="text-2xl font-bold font-mono">{j.public_id}</h1>
-        <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_COLORS[j.status] || ""}`}>{j.status}</span>
-        {canCancel && (
-          <button onClick={() => cancelMut.mutate(publicId)} className="ml-auto rounded-md border border-red-300 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950">
-            Cancel
-          </button>
-        )}
-        {canRetry && (
-          <button onClick={() => retryMut.mutate(publicId)} className="ml-auto rounded-md bg-accent-500 px-3 py-1.5 text-xs text-white hover:bg-accent-600">
-            Retry
-          </button>
-        )}
+      {/* Header */}
+      <div className="flex flex-wrap items-center gap-3">
+        <Link
+          href="/jobs"
+          className="text-sm text-[hsl(var(--muted-foreground))] hover:text-accent-500 transition-colors"
+        >
+          ← Jobs
+        </Link>
+        <h1 className="text-xl font-bold font-mono text-[hsl(var(--foreground))]">
+          {j.public_id}
+        </h1>
+        <StatusBadge status={j.status as JobStatus} />
+        <div className="ml-auto flex gap-2">
+          {canCancel && (
+            <button
+              type="button"
+              disabled={cancelMut.isPending}
+              onClick={() =>
+                cancelMut.mutate(publicId, {
+                  onSuccess: () => toast.success("Job cancelled"),
+                  onError: (e) => toast.error(e.message),
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950 transition-colors disabled:opacity-50"
+            >
+              <XCircle className="h-3 w-3" />
+              Cancel
+            </button>
+          )}
+          {canRetry && (
+            <button
+              type="button"
+              disabled={retryMut.isPending}
+              onClick={() =>
+                retryMut.mutate(publicId, {
+                  onSuccess: () => toast.success("Job queued for retry"),
+                  onError: (e) => toast.error(e.message),
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-600 transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className="h-3 w-3" />
+              Retry
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[
-          ["Created", j.created_at ? new Date(j.created_at).toLocaleString() : "—"],
-          ["Started", j.started_at ? new Date(j.started_at).toLocaleString() : "—"],
-          ["Finished", j.finished_at ? new Date(j.finished_at).toLocaleString() : "—"],
-          ["Exit Code", j.exit_code ?? "—"],
-          ["Retry Count", j.retry_count],
-          ["Runner", j.runner_host || "—"],
-        ].map(([label, val]) => (
-          <div key={String(label)} className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
-            <p className="text-xs text-[hsl(var(--muted-foreground))]">{String(label)}</p>
-            <p className="mt-1 text-sm font-medium">{String(val)}</p>
-          </div>
-        ))}
+      {/* Meta grid */}
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+        <MetaCard
+          label="Created"
+          value={j.created_at ? new Date(j.created_at).toLocaleString() : "—"}
+        />
+        <MetaCard
+          label="Started"
+          value={j.started_at ? new Date(j.started_at).toLocaleString() : "—"}
+        />
+        <MetaCard
+          label="Finished"
+          value={
+            j.finished_at ? new Date(j.finished_at).toLocaleString() : "—"
+          }
+        />
+        <MetaCard label="Exit Code" value={String(j.exit_code ?? "—")} />
+        <MetaCard label="Retries" value={String(j.retry_count)} />
+        <MetaCard label="Runner" value={j.runner_host ?? "—"} />
       </div>
 
+      {/* Failure reason */}
       {j.failure_reason && (
-        <div className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-950 dark:border-red-800 p-4">
-          <p className="text-sm text-red-700 dark:text-red-300">{j.failure_reason}</p>
+        <div className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/40 dark:border-red-800 p-4 flex gap-3">
+          <AlertTriangle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+          <p className="text-sm text-red-700 dark:text-red-300">
+            {j.failure_reason}
+          </p>
         </div>
       )}
 
-      {j.seashells_session_url && (
-        <section>
-          <h2 className="text-lg font-semibold mb-2">Live Console</h2>
-          <iframe src={j.seashells_session_url} className="w-full h-80 rounded-lg border border-[hsl(var(--border))] bg-gray-900" title="Live console" />
-        </section>
-      )}
+      {/* Tabs */}
+      <div>
+        <div className="flex gap-1 border-b border-[hsl(var(--border))] mb-6">
+          {TABS.map((tab) => {
+            const count =
+              tab === "Logs"
+                ? logs.length
+                : tab === "Artifacts"
+                  ? artifacts.length
+                  : events.length;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+                  activeTab === tab
+                    ? "border-accent-500 text-accent-500"
+                    : "border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
+                }`}
+              >
+                {tab}
+                {count > 0 && (
+                  <span className="ml-1.5 rounded-full bg-[hsl(var(--muted))] px-1.5 py-0.5 text-xs tabular-nums">
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-      <section>
-        <h2 className="text-lg font-semibold mb-2">Logs</h2>
-        {logs.length === 0 ? (
-          <p className="text-sm text-[hsl(var(--muted-foreground))]">No logs available.</p>
-        ) : (
-          <div className="rounded-lg border border-[hsl(var(--border))] bg-gray-950 p-4 font-mono text-xs text-green-400 max-h-96 overflow-y-auto space-y-0.5">
-            {logs.map((l: JobLog) => (
-              <div key={l.id} className={l.stream_type === "stderr" ? "text-red-400" : ""}>
-                <span className="text-gray-600 mr-2">[{l.stream_type}:{l.chunk_index}]</span>
-                {l.content}
-              </div>
-            ))}
-          </div>
+        {activeTab === "Logs" && (
+          <LogViewer job={j} logs={logs} isLoading={logsLoading} />
         )}
-      </section>
-
-      <section>
-        <h2 className="text-lg font-semibold mb-2">Artifacts</h2>
-        {artifacts.length === 0 ? (
-          <p className="text-sm text-[hsl(var(--muted-foreground))]">No artifacts.</p>
-        ) : (
-          <div className="space-y-2">
-            {artifacts.map((a: Artifact) => (
-              <div key={a.id} className="flex items-center justify-between rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
-                <div>
-                  <p className="text-sm font-medium">{a.file_name}</p>
-                  <p className="text-xs text-[hsl(var(--muted-foreground))]">{a.mime_type} · {(a.size_bytes / 1024).toFixed(1)} KB</p>
-                </div>
-                <a href={api.artifactDownloadUrl(a.id)} className="rounded-md bg-accent-500 px-3 py-1.5 text-xs text-white hover:bg-accent-600">
-                  Download
-                </a>
-              </div>
-            ))}
-          </div>
+        {activeTab === "Artifacts" && (
+          <ArtifactPanel artifacts={artifacts} />
         )}
-      </section>
-
-      <section>
-        <h2 className="text-lg font-semibold mb-2">Events</h2>
-        {events.length === 0 ? (
-          <p className="text-sm text-[hsl(var(--muted-foreground))]">No events.</p>
-        ) : (
-          <div className="space-y-2">
-            {events.map((e: JobEvent) => (
-              <div key={e.id} className="flex gap-3 text-sm">
-                <span className="text-xs text-[hsl(var(--muted-foreground))] whitespace-nowrap">{new Date(e.created_at).toLocaleTimeString()}</span>
-                <span className="font-medium text-accent-500">{e.event_type}</span>
-                <span className="text-[hsl(var(--muted-foreground))]">{e.message}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+        {activeTab === "Timeline" && <TimelinePanel events={events} />}
+      </div>
     </div>
   );
 }

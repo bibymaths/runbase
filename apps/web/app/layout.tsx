@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
 import { Providers } from "./providers";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { ParticlesConditional } from "@/components/ui/particles-conditional";
 
 export const metadata: Metadata = {
   title: "AlgoCell — Computation Platform",
@@ -9,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 const NAV_LINKS = [
+  { href: "/dashboard", label: "Dashboard" },
   { href: "/jobs", label: "Jobs" },
   { href: "/tools", label: "Tools" },
   { href: "/settings", label: "Settings" },
@@ -20,12 +23,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen font-sans antialiased bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
         <Providers>
+          <ParticlesConditional />
           <header className="sticky top-0 z-30 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/95 backdrop-blur-sm">
             <div className="mx-auto max-w-7xl px-8 h-14 flex items-center gap-10">
               <Link href="/" className="text-sm font-bold tracking-tight text-accent-500 shrink-0">
                 AlgoCell
               </Link>
-              <nav className="flex items-center gap-1">
+              <nav className="flex items-center gap-1 flex-1">
                 {NAV_LINKS.map(({ href, label }) => (
                   <Link
                     key={href}
@@ -36,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   </Link>
                 ))}
               </nav>
+              <ThemeToggle />
             </div>
           </header>
           <main className="relative z-10 mx-auto max-w-7xl px-8 py-12">{children}</main>

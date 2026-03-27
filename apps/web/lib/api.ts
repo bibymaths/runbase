@@ -29,6 +29,7 @@ export const api = {
   artifactDownloadUrl: (artifactId: string) => `${API_URL}/artifacts/${artifactId}/download`,
   getPreferences: () => fetchApi<unknown>('/preferences'),
   updatePreferences: (data: Record<string, unknown>) => fetchApi<unknown>('/preferences', { method: 'PUT', body: JSON.stringify(data) }),
+  requeueFailedJobs: () => fetchApi<unknown>('/admin/requeue-failed', { method: 'POST' }),
   getAdminHealth: () => fetchApi<unknown>('/admin/health'),
   getQueueDepth: () => fetchApi<unknown>('/admin/queue-depth'),
   login: (email: string, password: string) => fetchApi<unknown>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
