@@ -50,13 +50,13 @@ class Job(Base):
     seashells_session_url: Mapped[str | None] = mapped_column(Text)
 
     # Relationships
-    user: Mapped["User | None"] = relationship("User", back_populates="jobs")  # noqa: F821
-    tool: Mapped["Tool"] = relationship("Tool", back_populates="jobs")  # noqa: F821
+    user: Mapped[User | None] = relationship("User", back_populates="jobs")  # noqa: F821
+    tool: Mapped[Tool] = relationship("Tool", back_populates="jobs")  # noqa: F821
     inputs: Mapped[list[JobInput]] = relationship("JobInput", back_populates="job")
     events: Mapped[list[JobEvent]] = relationship("JobEvent", back_populates="job")
     logs: Mapped[list[JobLog]] = relationship("JobLog", back_populates="job")
     result: Mapped[JobResult | None] = relationship("JobResult", back_populates="job", uselist=False)
-    artifacts: Mapped[list["Artifact"]] = relationship(  # noqa: F821
+    artifacts: Mapped[list[Artifact]] = relationship(  # noqa: F821
         "Artifact", back_populates="job"
     )
 

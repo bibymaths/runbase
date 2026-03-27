@@ -29,4 +29,4 @@ class Artifact(Base):
     created_at: Mapped[str] = mapped_column(String, server_default=func.now())
 
     # Relationships
-    job: Mapped["Job"] = relationship("Job", back_populates="artifacts")  # noqa: F821
+    job: Mapped[Job] = relationship("Job", back_populates="artifacts")  # noqa: F821

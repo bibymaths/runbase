@@ -33,4 +33,4 @@ class UserPreference(Base):
     updated_at: Mapped[str] = mapped_column(String, server_default=func.now(), onupdate=func.now())
 
     # Relationships
-    user: Mapped["User"] = relationship("User", back_populates="preferences")  # noqa: F821
+    user: Mapped[User] = relationship("User", back_populates="preferences")  # noqa: F821
