@@ -33,14 +33,21 @@ export default function SettingsPage() {
   if (!mounted) return null;
 
   const handleParticlesToggle = async (enabled: boolean) => {
+    // Capture previous value deterministically so rollback is correct even
+    // with rapid toggles or concurrent preference refetches.
+    const previous = userPrefs?.particles_enabled ?? particlesEnabled;
     setParticlesEnabled(enabled);
     try {
       await updatePrefs.mutateAsync({ particles_enabled: enabled });
       toast.success("Preferences saved");
     } catch (err) {
-      toast.error((err as Error).message ?? "Failed to save preferences");
-      // Revert optimistic update on error
-      setParticlesEnabled(!enabled);
+      const message =
+        err instanceof Error && err.message.trim().length > 0
+          ? err.message
+          : "Failed to save preferences";
+      toast.error(message);
+      // Revert to the known previous value, not just the inverse of `enabled`
+      setParticlesEnabled(previous);
     }
   };
 
@@ -102,8 +109,9 @@ export default function SettingsPage() {
             type="button"
             role="switch"
             aria-checked={particlesEnabled}
+            disabled={updatePrefs.isPending}
             onClick={() => handleParticlesToggle(!particlesEnabled)}
-            className={`relative h-6 w-11 rounded-full transition-colors ${
+            className={`relative h-6 w-11 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
               particlesEnabled ? "bg-accent-500" : "bg-[hsl(var(--muted))]"
             }`}
           >

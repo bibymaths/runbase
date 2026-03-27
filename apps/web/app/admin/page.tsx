@@ -77,7 +77,13 @@ export default function AdminPage() {
       qc.invalidateQueries({ queryKey: ["failed-jobs"] });
       qc.invalidateQueries({ queryKey: ["queue-depth"] });
     },
-    onError: () => toast.error("Failed to requeue jobs"),
+    onError: (error: unknown) => {
+      const message =
+        error instanceof Error && error.message.trim().length > 0
+          ? error.message
+          : "Failed to requeue jobs";
+      toast.error(message);
+    },
   });
 
   const h = health as Record<string, string> | undefined;

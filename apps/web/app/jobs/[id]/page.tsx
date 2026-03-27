@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   useJob,
-  useJobLogs,
+  useIncrementalLogs,
   useJobArtifacts,
   useJobEvents,
   useCancelJob,
@@ -248,14 +248,13 @@ export default function JobDetailPage() {
   const [activeTab, setActiveTab] = useState<Tab>("Logs");
 
   const { data: job, isLoading } = useJob(publicId);
-  const { data: logsData, isLoading: logsLoading } = useJobLogs(publicId);
+  const j = job as Job | undefined;
+  const { logs, isLoading: logsLoading } = useIncrementalLogs(publicId, j?.status);
   const { data: artifactsData } = useJobArtifacts(publicId);
   const { data: eventsData } = useJobEvents(publicId);
   const cancelMut = useCancelJob();
   const retryMut = useRetryJob();
 
-  const j = job as Job | undefined;
-  const logs = (logsData as JobLog[]) || [];
   const artifacts = (artifactsData as Artifact[]) || [];
   const events = (eventsData as JobEvent[]) || [];
 

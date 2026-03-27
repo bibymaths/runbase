@@ -8,7 +8,7 @@ import type { Tool, PageResponse } from "@/types";
 import { Search, Package2, Wrench } from "lucide-react";
 
 export default function ToolsPage() {
-  const [page] = useState(1);
+  const page = 1;
   const [search, setSearch] = useState("");
   const { data, isLoading, error } = useTools(page);
   const resp = data as PageResponse<Tool> | undefined;

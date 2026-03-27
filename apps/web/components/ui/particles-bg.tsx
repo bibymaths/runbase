@@ -88,7 +88,9 @@ export function ParticlesBg() {
         h = window.innerHeight;
         canvas.width = w;
         canvas.height = h;
-        particles = createParticles(COUNT, w, h);
+        // Recompute particle count based on new viewport area
+        const newCount = Math.min(60, Math.floor((w * h) / 20000));
+        particles = createParticles(newCount, w, h);
       }, 150);
     };
 
