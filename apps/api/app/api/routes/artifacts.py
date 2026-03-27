@@ -1,4 +1,4 @@
-"""Artifact download route."""
+"""Artifact routes — metadata lookup and file download."""
 
 from __future__ import annotations
 
@@ -11,15 +11,42 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.artifact import Artifact
+from app.schemas.artifact import ArtifactRead
+from app.schemas.common import SuccessResponse
 
 router = APIRouter(prefix="/artifacts", tags=["artifacts"])
 
 
-@router.get("/{artifact_id}/download")
-def download_artifact(artifact_id: str, db: Session = Depends(get_db)) -> FileResponse:
+def _get_artifact_or_404(artifact_id: str, db: Session) -> Artifact:
     artifact = db.query(Artifact).filter(Artifact.id == artifact_id).first()
     if not artifact:
         raise HTTPException(status_code=404, detail="Artifact not found.")
+    return artifact
+
+
+@router.get(
+    "/{artifact_id}",
+    response_model=ArtifactRead,
+    summary="Get artifact metadata",
+    responses={404: {"description": "Artifact not found"}},
+)
+def get_artifact(artifact_id: str, db: Session = Depends(get_db)) -> ArtifactRead:
+    """Return the metadata record for a single artifact."""
+    artifact = _get_artifact_or_404(artifact_id, db)
+    return ArtifactRead.model_validate(artifact)
+
+
+@router.get(
+    "/{artifact_id}/download",
+    summary="Download artifact file",
+    responses={
+        200: {"description": "Binary file response"},
+        404: {"description": "Artifact not found or file missing from storage"},
+    },
+)
+def download_artifact(artifact_id: str, db: Session = Depends(get_db)) -> FileResponse:
+    """Download the raw file associated with an artifact."""
+    artifact = _get_artifact_or_404(artifact_id, db)
 
     if not artifact.storage_key:
         raise HTTPException(status_code=404, detail="Artifact has no storage key.")
@@ -33,3 +60,21 @@ def download_artifact(artifact_id: str, db: Session = Depends(get_db)) -> FileRe
         filename=artifact.file_name or artifact.logical_name or "download",
         media_type=artifact.mime_type or "application/octet-stream",
     )
+
+
+@router.delete(
+    "/{artifact_id}",
+    response_model=SuccessResponse,
+    summary="Delete an artifact",
+    responses={404: {"description": "Artifact not found"}},
+)
+def delete_artifact(artifact_id: str, db: Session = Depends(get_db)) -> SuccessResponse:
+    """Delete an artifact record from the database.
+
+    The physical file on disk is *not* removed; use storage management tools
+    for that. Only the database record and its association to the job are removed.
+    """
+    artifact = _get_artifact_or_404(artifact_id, db)
+    db.delete(artifact)
+    db.commit()
+    return SuccessResponse(message="Artifact deleted.")

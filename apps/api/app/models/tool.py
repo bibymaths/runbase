@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, Boolean, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
@@ -35,7 +35,7 @@ class Tool(Base):
 
     # Relationships
     versions: Mapped[list[ToolVersion]] = relationship("ToolVersion", back_populates="tool")
-    jobs: Mapped[list["Job"]] = relationship("Job", back_populates="tool")  # noqa: F821
+    jobs: Mapped[list[Job]] = relationship("Job", back_populates="tool")  # noqa: F821
 
 
 class ToolVersion(Base):

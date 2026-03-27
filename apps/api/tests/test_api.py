@@ -79,6 +79,73 @@ class TestTools:
         r = client.get("/tools/nope")
         assert r.status_code == 404
 
+    def test_create_tool_version(self, client: TestClient) -> None:
+        # Ensure tool exists
+        client.post("/tools", json={
+            "slug": "versioned-tool",
+            "name": "Versioned Tool",
+            "runtime_type": "cpp",
+            "install_mode": "binary",
+        })
+        r = client.post("/tools/versioned-tool/versions", json={
+            "version_label": "1.2.3",
+            "compatibility_notes": "Initial release",
+        })
+        assert r.status_code == 201
+        data = r.json()
+        assert data["version_label"] == "1.2.3"
+
+        # Verify it appears in the list
+        r2 = client.get("/tools/versioned-tool/versions")
+        assert r2.status_code == 200
+        assert len(r2.json()) >= 1
+
+    def test_create_version_unknown_tool(self, client: TestClient) -> None:
+        r = client.post("/tools/ghost-tool/versions", json={"version_label": "1.0"})
+        assert r.status_code == 404
+
+    def test_delete_tool(self, client: TestClient) -> None:
+        client.post("/tools", json={
+            "slug": "deletable-tool",
+            "name": "Deletable",
+            "runtime_type": "python",
+            "install_mode": "pypi",
+        })
+        r = client.delete("/tools/deletable-tool")
+        assert r.status_code == 200
+        assert r.json()["ok"] is True
+
+        # Tool should now be inactive and excluded from active_only list
+        r2 = client.get("/tools?active_only=true")
+        slugs = [t["slug"] for t in r2.json()["items"]]
+        assert "deletable-tool" not in slugs
+
+        # But visible with active_only=false
+        r3 = client.get("/tools?active_only=false")
+        slugs3 = [t["slug"] for t in r3.json()["items"]]
+        assert "deletable-tool" in slugs3
+
+    def test_delete_nonexistent_tool(self, client: TestClient) -> None:
+        r = client.delete("/tools/ghost-tool-xyz")
+        assert r.status_code == 404
+
+    def test_list_tools_active_only_filter(self, client: TestClient) -> None:
+        """active_only=true must exclude inactive tools."""
+        client.post("/tools", json={
+            "slug": "active-filter-tool",
+            "name": "Active Filter Tool",
+            "runtime_type": "python",
+            "install_mode": "pypi",
+        })
+        client.delete("/tools/active-filter-tool")
+
+        r_active = client.get("/tools?active_only=true")
+        r_all = client.get("/tools?active_only=false")
+        active_slugs = [t["slug"] for t in r_active.json()["items"]]
+        all_slugs = [t["slug"] for t in r_all.json()["items"]]
+        assert "active-filter-tool" not in active_slugs
+        assert "active-filter-tool" in all_slugs
+
 
 class TestJobs:
     def test_list_jobs_empty(self, client: TestClient) -> None:
@@ -195,6 +262,82 @@ class TestJobs:
         # Should have the initial "job.submitted" event
         assert len(r2.json()) >= 1
 
+    def test_list_jobs_status_filter(self, client: TestClient) -> None:
+        r = client.get("/jobs?status=pending")
+        assert r.status_code == 200
+        data = r.json()
+        assert "items" in data
+        for item in data["items"]:
+            assert item["status"] == "pending"
+
+    def test_list_jobs_invalid_status_rejected(self, client: TestClient) -> None:
+        r = client.get("/jobs?status=invalid_status")
+        assert r.status_code == 422
+
+    def test_list_jobs_sort_order(self, client: TestClient) -> None:
+        r_asc = client.get("/jobs?sort=created_at&order=asc")
+        r_desc = client.get("/jobs?sort=created_at&order=desc")
+        assert r_asc.status_code == 200
+        assert r_desc.status_code == 200
+
+    def test_job_logs_stream_endpoint_exists(self, client: TestClient) -> None:
+        """Verify the SSE stream endpoint is reachable (immediate termination for terminal jobs)."""
+        client.post("/tools", json={
+            "slug": "stream-tool",
+            "name": "Stream Tool",
+            "runtime_type": "python",
+            "install_mode": "pypi",
+        })
+        r = client.post("/jobs", json={"tool_slug": "stream-tool"})
+        pid = r.json()["public_id"]
+        # Cancel so the stream terminates quickly
+        client.post(f"/jobs/{pid}/cancel")
+        # SSE stream should complete for a terminal job
+        r2 = client.get(f"/jobs/{pid}/logs/stream")
+        assert r2.status_code == 200
+
+    def test_job_not_found(self, client: TestClient) -> None:
+        r = client.get("/jobs/nonexistent")
+        assert r.status_code == 404
+
+    def test_retry_job(self, client: TestClient) -> None:
+        client.post("/tools", json={
+            "slug": "retry-tool",
+            "name": "Retry Tool",
+            "runtime_type": "python",
+            "install_mode": "pypi",
+        })
+        r = client.post("/jobs", json={"tool_slug": "retry-tool"})
+        pid = r.json()["public_id"]
+        client.post(f"/jobs/{pid}/cancel")
+        r2 = client.post(f"/jobs/{pid}/retry")
+        assert r2.status_code == 201
+        assert r2.json()["submit_source"] == "retry"
+
+
+class TestArtifacts:
+    def _create_job(self, client: TestClient, slug: str) -> str:
+        client.post("/tools", json={
+            "slug": slug,
+            "name": slug,
+            "runtime_type": "python",
+            "install_mode": "pypi",
+        })
+        r = client.post("/jobs", json={"tool_slug": slug})
+        return r.json()["public_id"]
+
+    def test_artifact_not_found(self, client: TestClient) -> None:
+        r = client.get("/artifacts/nonexistent-id")
+        assert r.status_code == 404
+
+    def test_artifact_download_not_found(self, client: TestClient) -> None:
+        r = client.get("/artifacts/nonexistent-id/download")
+        assert r.status_code == 404
+
+    def test_artifact_delete_not_found(self, client: TestClient) -> None:
+        r = client.delete("/artifacts/nonexistent-id")
+        assert r.status_code == 404
+
 
 class TestAdmin:
     def test_admin_health(self, client: TestClient) -> None:
@@ -210,6 +353,50 @@ class TestAdmin:
         r = client.get("/admin/failed-jobs")
         assert r.status_code == 200
 
+    def test_stats(self, client: TestClient) -> None:
+        r = client.get("/admin/stats")
+        assert r.status_code == 200
+        data = r.json()
+        assert "total" in data
+        assert "by_status" in data
+
+    def test_requeue_failed(self, client: TestClient) -> None:
+        r = client.post("/admin/requeue-failed")
+        assert r.status_code == 200
+        assert r.json()["ok"] is True
+
+    def test_settings_lifecycle(self, client: TestClient) -> None:
+        # Upsert
+        r = client.put(
+            "/admin/settings/test.key",
+            json={"value_json": {"workers": 2}},
+        )
+        assert r.status_code == 200
+        assert r.json()["key"] == "test.key"
+
+        # Get
+        r2 = client.get("/admin/settings/test.key")
+        assert r2.status_code == 200
+        assert r2.json()["value_json"]["workers"] == 2
+
+        # List
+        r3 = client.get("/admin/settings")
+        assert r3.status_code == 200
+        assert isinstance(r3.json(), list)
+        assert any(s["key"] == "test.key" for s in r3.json())
+
+        # Delete
+        r4 = client.delete("/admin/settings/test.key")
+        assert r4.status_code == 200
+
+        # Confirm gone
+        r5 = client.get("/admin/settings/test.key")
+        assert r5.status_code == 404
+
+    def test_settings_not_found(self, client: TestClient) -> None:
+        r = client.get("/admin/settings/no.such.key")
+        assert r.status_code == 404
+
 
 class TestPreferences:
     def test_get_preferences_empty(self, client: TestClient) -> None:
@@ -220,3 +407,9 @@ class TestPreferences:
         r = client.put("/preferences", json={"theme": "dark"})
         assert r.status_code == 200
         assert r.json()["theme"] == "dark"
+
+    def test_reset_preferences(self, client: TestClient) -> None:
+        client.put("/preferences", json={"theme": "light"})
+        r = client.delete("/preferences")
+        assert r.status_code == 200
+        assert r.json()["ok"] is True

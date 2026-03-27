@@ -23,7 +23,7 @@ class User(Base):
     updated_at: Mapped[str] = mapped_column(String, server_default=func.now(), onupdate=func.now())
 
     # Relationships
-    jobs: Mapped[list["Job"]] = relationship("Job", back_populates="user")  # noqa: F821
-    preferences: Mapped["UserPreference | None"] = relationship(  # noqa: F821
+    jobs: Mapped[list[Job]] = relationship("Job", back_populates="user")  # noqa: F821
+    preferences: Mapped[UserPreference | None] = relationship(  # noqa: F821
         "UserPreference", back_populates="user", uselist=False
     )

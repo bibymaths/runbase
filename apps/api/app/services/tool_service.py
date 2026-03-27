@@ -50,6 +50,19 @@ def update_tool(db: Session, slug: str, data: ToolUpdate) -> Tool:
     return tool
 
 
+def delete_tool(db: Session, slug: str) -> None:
+    """Soft-delete a tool by marking it inactive, or raise NotFoundError.
+
+    Tools with associated jobs cannot be hard-deleted; they are deactivated
+    so historical records remain intact.
+    """
+    tool = get_tool_by_slug(db, slug)
+    if tool is None:
+        raise NotFoundError(f"Tool '{slug}' not found.")
+    tool.is_active = False
+    db.commit()
+
+
 def create_tool_version(db: Session, tool_id: str, data: dict) -> ToolVersion:
     """Add a new version record for the given tool.
 
