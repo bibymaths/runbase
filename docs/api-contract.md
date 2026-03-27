@@ -1,0 +1,468 @@
+# API Contract
+
+The AlgoCell API is a REST service built with FastAPI. All endpoints return JSON. The OpenAPI spec is available at `/docs` (Swagger UI) and `/redoc` (ReDoc) when the server is running.
+
+**Base URL:** `http://localhost:8000`
+
+---
+
+## Authentication
+
+!!! note
+    Authentication is implemented as a stub. JWT-based auth endpoints exist but are not enforced on most routes in the current version.
+
+```
+POST /auth/login      — Obtain JWT token
+POST /auth/logout     — Invalidate session
+GET  /auth/me         — Current user profile
+```
+
+---
+
+## Health
+
+### `GET /health`
+
+Returns server health status.
+
+**Response `200`**
+
+```json
+{
+  "status": "ok"
+}
+```
+
+---
+
+## Tools
+
+### `GET /tools`
+
+List registered tools with pagination.
+
+**Query parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `page` | int | `1` | Page number |
+| `per_page` | int | `20` | Results per page |
+| `active_only` | bool | `true` | Only return active tools |
+
+**Response `200`**
+
+```json
+{
+  "items": [
+    {
+      "id": "a1b2c3d4-...",
+      "slug": "sequence-aligner",
+      "name": "Sequence Aligner",
+      "description": "Pairwise sequence alignment tool",
+      "runtime_type": "python",
+      "install_mode": "submodule",
+      "version": "1.0.0",
+      "is_active": true,
+      "created_at": "2025-01-15T10:30:00Z"
+    }
+  ],
+  "meta": {
+    "total": 5,
+    "page": 1,
+    "per_page": 20,
+    "total_pages": 1
+  }
+}
+```
+
+### `GET /tools/{slug}`
+
+Get a single tool by its slug.
+
+**Response `200`**
+
+```json
+{
+  "id": "a1b2c3d4-...",
+  "slug": "sequence-aligner",
+  "name": "Sequence Aligner",
+  "description": "Pairwise sequence alignment tool",
+  "runtime_type": "python",
+  "install_mode": "submodule",
+  "source_reference": "./tools/examples/python-submodule",
+  "entrypoint": "python -m aligner",
+  "version": "1.0.0",
+  "default_command_template": "python -m aligner --input ${input_file} --output ${workdir}/result.txt",
+  "input_schema_json": {
+    "type": "object",
+    "properties": {
+      "sequence_a": { "type": "string" },
+      "sequence_b": { "type": "string" }
+    }
+  },
+  "artifact_rules_json": ["*.txt", "*.json"],
+  "resource_defaults_json": {
+    "timeout_seconds": 300,
+    "memory_mb": 512
+  },
+  "is_active": true,
+  "created_at": "2025-01-15T10:30:00Z",
+  "updated_at": "2025-01-15T10:30:00Z"
+}
+```
+
+**Response `404`**
+
+```json
+{
+  "code": "not_found",
+  "detail": "Tool with slug 'unknown-tool' not found."
+}
+```
+
+### `POST /tools`
+
+Register a new tool.
+
+**Request body**
+
+```json
+{
+  "slug": "my-tool",
+  "name": "My Tool",
+  "runtime_type": "python",
+  "install_mode": "pypi",
+  "package_name": "my-tool-pkg",
+  "entrypoint": "python -m my_tool",
+  "input_schema_json": {},
+  "artifact_rules_json": ["*.csv"]
+}
+```
+
+**Response `201`** — the created tool object.
+
+### `PATCH /tools/{slug}`
+
+Update tool metadata. Only provided fields are changed.
+
+### `DELETE /tools/{slug}`
+
+Soft-delete a tool (sets `is_active = false`). Jobs referencing the tool are not affected.
+
+### `GET /tools/{slug}/versions`
+
+List all versions for a tool, newest first.
+
+### `POST /tools/{slug}/versions`
+
+Add a new version entry.
+
+**Request body**
+
+```json
+{
+  "version_label": "1.1.0",
+  "command_template": "python -m my_tool --v2 --input ${input_file}",
+  "compatibility_notes": "Breaking: new input format"
+}
+```
+
+---
+
+## Jobs
+
+### `GET /jobs`
+
+List jobs with pagination, filtering, and sorting.
+
+**Query parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `page` | int | `1` | Page number |
+| `per_page` | int | `20` | Results per page |
+| `status` | string | | Filter by status |
+| `tool_id` | string | | Filter by tool UUID |
+| `sort` | string | `created_at` | Sort field |
+| `order` | string | `desc` | Sort direction (`asc` or `desc`) |
+
+**Response `200`**
+
+```json
+{
+  "items": [
+    {
+      "id": "...",
+      "public_id": "j_a1b2c3d4",
+      "tool_id": "...",
+      "status": "succeeded",
+      "created_at": "2025-01-20T14:00:00Z",
+      "started_at": "2025-01-20T14:00:05Z",
+      "finished_at": "2025-01-20T14:02:30Z",
+      "exit_code": 0,
+      "retry_count": 0
+    }
+  ],
+  "meta": {
+    "total": 42,
+    "page": 1,
+    "per_page": 20,
+    "total_pages": 3
+  }
+}
+```
+
+### `GET /jobs/{public_id}`
+
+Get full job detail.
+
+### `POST /jobs`
+
+Submit a new job.
+
+**Request body**
+
+```json
+{
+  "tool_slug": "sequence-aligner",
+  "input_json": {
+    "sequence_a": "ACGTACGT",
+    "sequence_b": "ACGTAGGT"
+  },
+  "timeout_seconds": 600
+}
+```
+
+**Response `201`**
+
+```json
+{
+  "id": "...",
+  "public_id": "j_x9y8z7w6",
+  "tool_id": "...",
+  "status": "pending",
+  "created_at": "2025-01-20T15:00:00Z",
+  "timeout_seconds": 600,
+  "retry_count": 0
+}
+```
+
+### `POST /jobs/{public_id}/cancel`
+
+Cancel a running or pending job.
+
+**Response `200`**
+
+```json
+{
+  "message": "Job cancelled."
+}
+```
+
+**Response `409`** — if the job is already in a terminal state:
+
+```json
+{
+  "code": "conflict",
+  "detail": "Job is already in status 'succeeded' and cannot be cancelled."
+}
+```
+
+### `POST /jobs/{public_id}/retry`
+
+Retry a failed, cancelled, or timed-out job. Creates a new job cloned from the original.
+
+**Response `201`** — the new job object.
+
+### `GET /jobs/{public_id}/inputs`
+
+Get input parameters for a job.
+
+### `GET /jobs/{public_id}/results`
+
+Get the result record for a completed job (or `null` if not yet available).
+
+### `GET /jobs/{public_id}/artifacts`
+
+List artifacts produced by a job.
+
+### `GET /jobs/{public_id}/events`
+
+List lifecycle events for a job.
+
+### `GET /jobs/{public_id}/logs`
+
+Retrieve log chunks with incremental polling support.
+
+**Query parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `stream` | string | | Filter by stream type (`stdout`, `stderr`, `system`) |
+| `after_chunk` | int | | Return only chunks after this index (for incremental polling) |
+
+**Response `200`**
+
+```json
+[
+  {
+    "id": "...",
+    "job_id": "...",
+    "stream_type": "stdout",
+    "chunk_index": 0,
+    "content": "Processing input...\n",
+    "created_at": "2025-01-20T14:00:06Z"
+  },
+  {
+    "id": "...",
+    "job_id": "...",
+    "stream_type": "stdout",
+    "chunk_index": 1,
+    "content": "Alignment complete. Score: 42\n",
+    "created_at": "2025-01-20T14:02:29Z"
+  }
+]
+```
+
+### `GET /jobs/{public_id}/logs/stream`
+
+**Server-Sent Events** endpoint for real-time log streaming.
+
+The endpoint sends log chunks as they arrive, with per-stream cursor tracking to avoid duplicates across poll cycles. The stream terminates with an `event: done` message when the job reaches a terminal state (`succeeded`, `failed`, `cancelled`, `timed_out`).
+
+**Example SSE output**
+
+```
+data: {"stream_type": "stdout", "chunk_index": 0, "content": "Starting...\n"}
+
+data: {"stream_type": "stdout", "chunk_index": 1, "content": "Processing...\n"}
+
+data: {"stream_type": "stderr", "chunk_index": 0, "content": "Warning: low memory\n"}
+
+event: done
+data: {"status": "succeeded"}
+```
+
+---
+
+## Artifacts
+
+### `GET /artifacts/{artifact_id}`
+
+Get artifact metadata.
+
+### `GET /artifacts/{artifact_id}/download`
+
+Download the artifact file. Returns the file with appropriate `Content-Type` and `Content-Disposition` headers.
+
+### `DELETE /artifacts/{artifact_id}`
+
+Delete an artifact and its backing file.
+
+---
+
+## Admin
+
+### `GET /admin/health`
+
+Detailed system health including database connectivity and storage status.
+
+### `GET /admin/queue-depth`
+
+Number of pending and running jobs.
+
+### `GET /admin/failed-jobs`
+
+List recently failed jobs.
+
+### `GET /admin/stats`
+
+System statistics.
+
+### `POST /admin/requeue-failed`
+
+Re-enqueue all failed jobs that have remaining retry budget.
+
+### `GET /admin/settings`
+
+Current application settings.
+
+---
+
+## User preferences
+
+### `GET /preferences`
+
+Get current user's UI preferences.
+
+**Response `200`**
+
+```json
+{
+  "theme": "dark",
+  "accent_color": "turquoise",
+  "particles_enabled": true
+}
+```
+
+### `PUT /preferences`
+
+Update user preferences.
+
+**Request body**
+
+```json
+{
+  "theme": "dark",
+  "accent_color": "blue",
+  "particles_enabled": false
+}
+```
+
+### `DELETE /preferences`
+
+Reset preferences to defaults.
+
+---
+
+## Pagination
+
+All list endpoints use offset-based pagination with a consistent envelope:
+
+```json
+{
+  "items": [ ... ],
+  "meta": {
+    "total": 100,
+    "page": 2,
+    "per_page": 20,
+    "total_pages": 5
+  }
+}
+```
+
+The `total` count is computed from an un-ordered query to avoid unnecessary `ORDER BY` in the count subquery.
+
+---
+
+## Error responses
+
+All errors follow a consistent format:
+
+```json
+{
+  "code": "not_found",
+  "detail": "Job with public_id 'abc123' not found."
+}
+```
+
+| HTTP status | Code | When |
+|---|---|---|
+| 400 | `bad_request` | Malformed request |
+| 401 | `authentication_error` | Missing or invalid credentials |
+| 403 | `authorization_error` | Insufficient permissions |
+| 404 | `not_found` | Resource does not exist |
+| 409 | `conflict` | Invalid state transition |
+| 422 | `validation_error` | Domain validation failure |
+| 500 | `storage_error` | File system or storage failure |
+| 503 | `service_unavailable` | Backend unavailable |

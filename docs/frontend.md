@@ -1,0 +1,205 @@
+# Frontend
+
+The AlgoCell frontend is a Next.js 15 application using the App Router, TypeScript, Tailwind CSS, and TanStack libraries for data fetching and tables.
+
+---
+
+## Tech stack
+
+| Library | Version | Purpose |
+|---|---|---|
+| Next.js | 15.2.9 | React framework with App Router |
+| React | 19.1.0 | UI library |
+| TypeScript | 5.4.5 | Type safety |
+| Tailwind CSS | 3.x | Utility-first styling |
+| @tanstack/react-query | 5.40.0 | Server state management |
+| @tanstack/react-table | 8.17.3 | Headless table primitives |
+| lucide-react | — | Icon library |
+| next-themes | — | Dark mode support |
+| sonner | — | Toast notifications |
+| date-fns | — | Date formatting |
+
+---
+
+## Pages
+
+### `/` — Home
+
+Landing page with hero section, module navigation cards, and CTA buttons linking to the dashboard and job submission.
+
+### `/dashboard` — Dashboard
+
+System overview with key metrics.
+
+### `/jobs` — Job list
+
+Paginated, filterable job table with status badges and sorting. Uses TanStack Table for column management and TanStack Query for data fetching.
+
+### `/jobs/new` — Submit job
+
+Job submission form. The user selects a tool and provides input parameters (rendered from the tool's `input_schema_json`). Submits via `POST /jobs`.
+
+### `/jobs/[id]` — Job detail
+
+Full job view with:
+
+- **Status** — current status with badge
+- **Metadata** — timestamps, exit code, retry count, runner host
+- **Inputs** — submitted input parameters
+- **Results** — summary, metrics, and structured result data
+- **Logs** — stdout/stderr with incremental polling via `useIncrementalLogs()`
+- **Events** — lifecycle event timeline
+- **Artifacts** — output files with download links
+
+### `/tools` — Tool list
+
+Browse registered tools. Filterable by active status.
+
+### `/tools/[slug]` — Tool detail
+
+Tool metadata, input/output schemas, artifact rules, resource defaults, and version history.
+
+### `/login` — Login
+
+Authentication form (stub).
+
+### `/admin` — Admin panel
+
+Queue depth, system health, failed job management, and requeue actions.
+
+### `/settings` — User settings
+
+UI preferences: theme selection, accent color, and particles toggle.
+
+---
+
+## Component library
+
+### UI components (`components/ui/`)
+
+| Component | File | Purpose |
+|---|---|---|
+| Button | `button.tsx` | Primary action button with variants |
+| Input | `input.tsx` | Text input field |
+| StatusBadge | `status-badge.tsx` | Color-coded job status display |
+| DataTable | `data-table.tsx` | TanStack React Table wrapper with sorting and filtering |
+| Pagination | `pagination.tsx` | Page navigation controls |
+| FilterButton | `filter-button.tsx` | Filter toggle UI |
+| Skeleton | `skeleton.tsx` | Loading skeleton placeholders (`Skeleton`, `SkeletonCard`, `SkeletonTable`) |
+| ParticlesBg | `particles-bg.tsx` | Canvas-based animated particle background |
+| ParticlesConditional | `particles-conditional.tsx` | Conditionally renders particles based on user preferences |
+| ThemeToggle | `theme-toggle.tsx` | Light/dark mode switch |
+
+### Providers (`components/providers/`)
+
+- **NotificationContext** — Sonner toast notification system
+
+---
+
+## Data fetching
+
+### API client (`lib/api.ts`)
+
+A typed wrapper around `fetch` that handles JSON serialization, error extraction, and base URL configuration.
+
+```typescript
+const api = {
+  getTools: (page?, pageSize?) => fetchApi<PageResponse<Tool>>("/tools", ...),
+  getJob: (publicId) => fetchApi<Job>(`/jobs/${publicId}`),
+  submitJob: (data) => fetchApi<Job>("/jobs", { method: "POST", body: data }),
+  // ... 39 endpoints total
+};
+```
+
+The base URL is set via `NEXT_PUBLIC_API_URL` environment variable.
+
+### React Query hooks (`hooks/`)
+
+| Hook file | Hooks provided |
+|---|---|
+| `use-jobs.ts` | `useJobs()`, `useJob()`, `useSubmitJob()`, `useCancelJob()`, `useRetryJob()`, `useJobLogs()`, `useIncrementalLogs()` |
+| `use-tools.ts` | `useTools()`, `useTool()`, `useToolVersions()` |
+| `use-preferences.ts` | `usePreferences()`, `useUpdatePreferences()` |
+
+### Incremental log polling
+
+`useIncrementalLogs(publicId)` implements smart incremental polling:
+
+1. Tracks the latest `chunk_index` per stream type.
+2. On each poll, requests only chunks after the last known index via `after_chunk`.
+3. Appends new chunks to the accumulated log state.
+4. Stops polling when the job reaches a terminal status.
+
+This avoids re-fetching the entire log history on each poll cycle.
+
+---
+
+## TypeScript types (`types/index.ts`)
+
+Key interfaces:
+
+```typescript
+type JobStatus = 'pending' | 'queued' | 'running' | 'succeeded'
+                | 'failed' | 'cancelled' | 'timed_out';
+
+interface Tool {
+  id: string; slug: string; name: string; description: string;
+  runtime_type: string; install_mode: string; version: string;
+  input_schema_json: object; is_active: boolean; created_at: string;
+}
+
+interface Job {
+  id: string; public_id: string; tool_id: string; status: JobStatus;
+  created_at: string; started_at?: string; finished_at?: string;
+  timeout_seconds?: number; retry_count: number; exit_code?: number;
+  failure_reason?: string; tool?: Tool;
+}
+
+interface Artifact {
+  id: string; job_id: string; category: string;
+  logical_name: string; file_name: string; mime_type: string;
+  size_bytes: number; is_primary: boolean; created_at: string;
+}
+
+interface PageResponse<T> {
+  items: T[];
+  meta: { total: number; page: number; per_page: number; total_pages: number };
+}
+```
+
+---
+
+## Layout
+
+The root layout (`app/layout.tsx`) provides:
+
+- **Navigation bar** — links to Dashboard, Jobs, Tools, Settings, Admin
+- **Theme toggle** — light/dark mode via `next-themes`
+- **Particle background** — conditional canvas animation
+- **Content container** — max-width centered main area
+
+---
+
+## Build and development
+
+```bash
+cd apps/web
+
+# Install dependencies
+npm install
+
+# Set API URL
+echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
+
+# Development server
+npm run dev          # http://localhost:3000
+
+# Production build
+npm run build
+
+# Type checking
+npm run typecheck
+
+# Linting
+npm run lint
+```
