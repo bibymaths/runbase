@@ -96,10 +96,10 @@ Full documentation is built with [MkDocs Material](https://squidfunk.github.io/m
 
 ```bash
 pip install mkdocs-material
-mkdocs serve
+mkdocs serve -a 127.0.0.1:8001
 ```
 
-Then open <http://localhost:8000> to browse the docs.
+Then open <http://localhost:8001> to browse the docs. The docs server uses port 8001 to avoid conflicting with the API on port 8000.
 
 | Section | What it covers |
 |---|---|

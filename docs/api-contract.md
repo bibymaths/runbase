@@ -447,22 +447,32 @@ The `total` count is computed from an un-ordered query to avoid unnecessary `ORD
 
 ## Error responses
 
-All errors follow a consistent format:
+The API uses two error shapes depending on the error source.
+
+**Domain errors** (`AlgoCellError` subclasses) return both a machine-readable `code` and a human-readable `detail`:
 
 ```json
 {
-  "code": "not_found",
-  "detail": "Job with public_id 'abc123' not found."
+  "code": "conflict",
+  "detail": "Job is already in status 'succeeded' and cannot be cancelled."
 }
 ```
 
-| HTTP status | Code | When |
+**HTTP errors** raised via FastAPI's `HTTPException` (used for common 404s on tools and jobs) return only `detail`:
+
+```json
+{
+  "detail": "Job not found."
+}
+```
+
+| HTTP status | Shape | When |
 |---|---|---|
-| 400 | `bad_request` | Malformed request |
-| 401 | `authentication_error` | Missing or invalid credentials |
-| 403 | `authorization_error` | Insufficient permissions |
-| 404 | `not_found` | Resource does not exist |
-| 409 | `conflict` | Invalid state transition |
-| 422 | `validation_error` | Domain validation failure |
-| 500 | `storage_error` | File system or storage failure |
-| 503 | `service_unavailable` | Backend unavailable |
+| 400 | `{detail}` | Malformed request (FastAPI validation) |
+| 401 | `{code, detail}` | Missing or invalid credentials (`AuthenticationError`) |
+| 403 | `{code, detail}` | Insufficient permissions (`AuthorizationError`) |
+| 404 | `{detail}` | Resource not found (HTTPException in routes) |
+| 409 | `{code, detail}` | Invalid state transition (`ConflictError`) |
+| 422 | `{code, detail}` | Domain validation failure (`DomainValidationError`) |
+| 500 | `{code, detail}` | Storage failure (`StorageError`) |
+| 503 | `{code, detail}` | Backend unavailable (`ServiceUnavailableError`) |

@@ -1,6 +1,5 @@
 site_name: AlgoCell Documentation
 site_description: Modular computation-job platform for scientific algorithms
-site_url: https://bibymaths.github.io/platform-template/
 
 repo_name: bibymaths/platform-template
 repo_url: https://github.com/bibymaths/platform-template

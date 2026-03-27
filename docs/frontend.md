@@ -104,10 +104,21 @@ A typed wrapper around `fetch` that handles JSON serialization, error extraction
 
 ```typescript
 const api = {
-  getTools: (page?, pageSize?) => fetchApi<PageResponse<Tool>>("/tools", ...),
-  getJob: (publicId) => fetchApi<Job>(`/jobs/${publicId}`),
-  submitJob: (data) => fetchApi<Job>("/jobs", { method: "POST", body: data }),
-  // ... 39 endpoints total
+  // Tools (3)
+  getTools, getTool, getToolVersions,
+  // Jobs (9)
+  getJobs, getJob, submitJob, cancelJob, retryJob,
+  getJobInputs, getJobResults, getJobArtifacts, getJobLogs, getJobEvents,
+  // Artifacts (1)
+  artifactDownloadUrl,
+  // Preferences (2)
+  getPreferences, updatePreferences,
+  // Admin (3)
+  requeueFailedJobs, getAdminHealth, getQueueDepth,
+  // Auth (3)
+  login, logout, getMe,
+  // Health (1)
+  getHealth,
 };
 ```
 

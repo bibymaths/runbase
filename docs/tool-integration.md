@@ -31,7 +31,7 @@ Tools are registered via the API or programmatically. Each tool has a manifest t
   "source_reference": "./tools/examples/python-submodule",
   "entrypoint": "python -m aligner",
   "version": "1.0.0",
-  "default_command_template": "python -m aligner --input ${input_file} --output ${workdir}/result.txt",
+  "default_command_template": "python -m aligner --sequence-a ${sequence_a} --sequence-b ${sequence_b} --algorithm ${algorithm} --output ${workdir}/result.txt",
   "input_schema_json": {
     "type": "object",
     "properties": {
@@ -66,13 +66,14 @@ Tools are registered via the API or programmatically. Each tool has a manifest t
 
 **`source_reference`** — path or URL for the tool source. For submodules, a local path; for PyPI, the package name; for binaries, the executable path.
 
-**`default_command_template`** — command string with `${variable}` placeholders that the runner substitutes at execution time. Available variables:
+**`default_command_template`** — command string with `${variable}` placeholders that the runner substitutes at execution time via `render_command_template()`. The substitution context is built from:
 
-| Variable | Description |
-|---|---|
-| `${input_file}` | Path to the JSON input file |
-| `${workdir}` | Job working directory |
-| `${output_dir}` | Output subdirectory within workdir |
+| Variable source | Example | Description |
+|---|---|---|
+| Built-in | `${workdir}` | Absolute path to the job working directory |
+| Job inputs | `${sequence_a}`, `${my_param}` | Each key from `input_json` submitted with the job |
+
+Any unresolved `${…}` placeholder after substitution raises a `CommandRenderError` and the job fails before execution. Design templates so that every placeholder has a matching key in `input_schema_json`.
 
 **`input_schema_json`** — JSON Schema that validates job inputs before execution.
 

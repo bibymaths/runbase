@@ -80,9 +80,9 @@ All configuration is managed through environment variables. Copy `infra/.env.exa
 | `ARTIFACT_STORAGE_ROOT` | `storage_data` | Local directory for artifact files |
 | `MAX_JOB_TIMEOUT` | `86400` | Maximum allowed job timeout (seconds) |
 | `DEFAULT_JOB_TIMEOUT` | `3600` | Default job timeout (seconds) |
-| `RUNNER_TYPE` | `local` | Scheduler type: `local` or `slurm` |
+| `RUNNER_TYPE` | `local` | Reserved for future scheduler backends; currently only the local worker is supported and this setting is not read at runtime. |
 | `MAX_RETRIES` | `3` | Maximum retry attempts per job |
-| `BATCH_SIZE` | `10` | Jobs per poll cycle |
+| `BATCH_SIZE` | `10` | Default batch size used when running workers in `--batch` mode (for example `python -m app.workers --batch`); not used by the continuous worker loop. |
 | `SEASHELLS_ENABLED` | `false` | Enable Seashells live terminal streaming |
 | `SEASHELLS_URL` | `https://seashells.io` | Seashells server URL |
 | `CORS_ORIGINS` | `["http://localhost:3000"]` | Allowed CORS origins (JSON array) |

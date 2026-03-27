@@ -60,16 +60,10 @@ _REGISTRY = {
 }
 ```
 
-To select a runner at runtime:
+!!! note
+    The registry is not currently consulted by the scheduler. `LocalScheduler` instantiates `LocalRunner` directly, which is a concrete `BaseRunner` subclass that executes any tool as a local subprocess. The registry and named runner classes (`PythonSubmoduleRunner`, `CppBinaryRunner`, etc.) exist as the intended extension point for future work where the scheduler will select a runner based on the tool's `runtime_type` and `install_mode`.
 
-```python
-from app.runners.registry import get_runner
-
-runner = get_runner("python", "submodule")
-runner.execute(job_id="...", db_url="...")
-```
-
-New runners can be registered dynamically:
+New runners can be registered dynamically for future use:
 
 ```python
 from app.runners.registry import register_runner
@@ -173,8 +167,8 @@ Schedulers are the bridge between the API and runners. They decide when and wher
 
 | Setting | Default | Description |
 |---|---|---|
-| `RUNNER_TYPE` | `local` | Scheduler to use |
-| `BATCH_SIZE` | `10` | Max jobs per poll cycle |
+| `RUNNER_TYPE` | `local` | Reserved for future scheduler selection; currently ignored — the worker always creates a `LocalScheduler`. |
+| `BATCH_SIZE` | `10` | Max jobs to process when running in `--batch` mode; the continuous `poll()` always dispatches up to available thread-pool slots (`max_workers`). |
 | `MAX_RETRIES` | `3` | Retry budget per job |
 
 ### SLURM adapter
