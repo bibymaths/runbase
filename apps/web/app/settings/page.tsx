@@ -6,6 +6,7 @@ import { usePreferences, useUpdatePreferences } from "@/hooks/use-preferences";
 import type { UserPreference } from "@/types";
 import { toast } from "sonner";
 import { Sun, Moon, Monitor, Check } from "lucide-react";
+import { AccentPicker } from "@/components/ui/accent-picker";
 
 const THEME_OPTIONS = [
   { value: "light", label: "Light", icon: Sun },
@@ -129,17 +130,11 @@ export default function SettingsPage() {
         <h2 className="text-sm font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
           Accent Color
         </h2>
-        <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 flex items-center gap-4">
-          <div className="h-8 w-8 rounded-full bg-accent-500 ring-2 ring-accent-500/30" />
-          <div>
-            <p className="text-sm font-medium">Turquoise</p>
-            <p className="text-xs text-[hsl(var(--muted-foreground))]">
-              #14b8a6
-            </p>
-          </div>
-          <Check className="ml-auto h-4 w-4 text-accent-500" />
+        <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+          <AccentPicker />
         </div>
       </section>
+
 
       {/* Platform info */}
       <section className="space-y-2 text-xs text-[hsl(var(--muted-foreground))]">

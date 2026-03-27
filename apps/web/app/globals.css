@@ -12,6 +12,7 @@
     --border: 220 10% 90%;
     --muted: 220 10% 96%;
     --muted-foreground: 220 10% 45%;
+    --accent-rgb: 20 184 166
   }
   .dark {
     --background: 220 20% 7%;
@@ -21,6 +22,7 @@
     --border: 220 10% 18%;
     --muted: 220 10% 14%;
     --muted-foreground: 0 0% 55%;
+    --accent-rgb: 20 184 166
   }
   body {
     font-family: 'Ubuntu', system-ui, sans-serif;

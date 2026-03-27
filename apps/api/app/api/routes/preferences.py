@@ -24,9 +24,17 @@ _STUB_USER_ID = "00000000-0000-0000-0000-000000000000"
 )
 def get_preferences(db: Session = Depends(get_db)) -> UserPreferenceRead | None:
     """Fetch the current user's display preferences."""
-    pref = db.query(UserPreference).filter(UserPreference.user_id == _STUB_USER_ID).first()
+    pref = db.query(UserPreference).filter(
+        UserPreference.user_id == _STUB_USER_ID
+    ).first()
     if not pref:
-        return None
+        # Return in-memory defaults — don't write to DB yet
+        return UserPreferenceRead(
+            user_id=_STUB_USER_ID,
+            theme="system",
+            accent_color=None,
+            particles_enabled=True,
+        )
     return UserPreferenceRead.model_validate(pref)
 
 
