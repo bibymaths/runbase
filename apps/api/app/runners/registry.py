@@ -11,12 +11,18 @@ Usage::
 from __future__ import annotations
 
 from app.runners.base import BaseRunner
+from app.runners.cargo import CargoRunner
+from app.runners.container import ContainerRunner
 from app.runners.cpp_binary import CppBinaryRunner
 from app.runners.cpp_submodule import CppSubmoduleRunner
 from app.runners.env_script import EnvScriptRunner
+from app.runners.executable import ExecutableRunner
+from app.runners.jar import JarRunner
+from app.runners.julia import JuliaRunner
 from app.runners.local_runner import LocalRunner
 from app.runners.python_pypi import PythonPypiRunner
 from app.runners.python_submodule import PythonSubmoduleRunner
+from app.runners.r_script import RScriptRunner
 
 # Canonical mapping of (runtime_type, install_mode) → runner class.
 _REGISTRY: dict[tuple[str, str], type[BaseRunner]] = {
@@ -53,7 +59,7 @@ def get_runner(runtime_type: str, install_mode: str) -> BaseRunner:
         If the combination is not registered.
     """
     key = (runtime_type.lower(), install_mode.lower())
-    cls = _REGISTRY.get(key)
+    cls = _REGISTRY.get(key) or _ANY_LANGUAGE.get(key[1])
     if cls is None:
         raise UnknownRunnerError(
             f"No runner registered for runtime_type={runtime_type!r}, "
@@ -63,11 +69,26 @@ def get_runner(runtime_type: str, install_mode: str) -> BaseRunner:
     return cls()
 
 
+# Install modes that work for any language (runtime_type is only a label).
+_ANY_LANGUAGE: dict[str, type[BaseRunner]] = {
+    "executable": ExecutableRunner,
+    "cargo": CargoRunner,
+    "jar": JarRunner,
+    "r-script": RScriptRunner,
+    "julia-project": JuliaRunner,
+    "container": ContainerRunner,
+    # pixi environments hold R and Julia as well as Python (interpreter).
+    "env-script": EnvScriptRunner,
+}
+
+
 def runner_for(tool) -> BaseRunner:
-    """The runner the worker uses for ``tool``: the registered one for its
-    (runtime_type, install_mode), else the plain local runner."""
-    key = ((tool.runtime_type or "").lower(), (tool.install_mode or "").lower())
-    cls = _REGISTRY.get(key, LocalRunner)
+    """The runner the worker uses for ``tool``: the one registered for its
+    (runtime_type, install_mode), else the one for its install mode in any
+    language, else the plain local runner."""
+    mode = (tool.install_mode or "").lower()
+    key = ((tool.runtime_type or "").lower(), mode)
+    cls = _REGISTRY.get(key) or _ANY_LANGUAGE.get(mode) or LocalRunner
     return cls()
 
 

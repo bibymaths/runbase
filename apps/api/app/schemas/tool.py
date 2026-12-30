@@ -7,7 +7,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.enums import InstallMode, RuntimeType
+from app.core.enums import InstallMode
+
+# A language label: lower case, digits and + . _ -, up to 20 characters.
+RUNTIME_PATTERN = r"^[a-z][a-z0-9+._-]{0,19}$"
+
+# What env-script can run the entrypoint with (#62).
+Interpreter = Literal["python", "Rscript", "julia"]
 
 
 class ToolRead(BaseModel):
@@ -17,7 +23,7 @@ class ToolRead(BaseModel):
     slug: str = Field(..., description="URL-safe unique identifier, e.g. 'blastn-2.14'.")
     name: str = Field(..., description="Human-readable display name.")
     description: str | None = Field(None, description="Optional long description.")
-    runtime_type: str = Field(..., description="Execution runtime: 'python' or 'cpp'.")
+    runtime_type: str = Field(..., description="The tool's language, e.g. python, rust, java.")
     install_mode: str = Field(
         ..., description="How the tool is installed: 'pypi', 'submodule', 'binary'."
     )
@@ -26,6 +32,10 @@ class ToolRead(BaseModel):
     )
     package_name: str | None = Field(None, description="PyPI package name or binary package name.")
     executable_path: str | None = Field(None, description="Absolute path to the compiled binary.")
+    interpreter: str | None = Field(
+        None,
+        description="env-script: the program that runs the entrypoint (python, Rscript, julia).",
+    )
     entrypoint: str | None = Field(
         None, description="Python dotted module path (e.g. 'mymod.cli:main')."
     )
@@ -94,11 +104,26 @@ class ToolCreate(BaseModel):
     )
     name: str = Field(..., min_length=1, max_length=200, description="Human-readable display name.")
     description: str | None = Field(None, description="Optional long description.")
-    runtime_type: RuntimeType = Field(..., description="Execution runtime.")
+    runtime_type: str = Field(
+        ...,
+        pattern=RUNTIME_PATTERN,
+        description=(
+            "The tool's language, a lower-case label: python, cpp, rust, go, java, r, julia, "
+            "shell, ... (python and cpp have runners of their own; any language can use the "
+            "executable install mode)."
+        ),
+    )
     install_mode: InstallMode = Field(..., description="Installation mode.")
     source_reference: str | None = None
     package_name: str | None = None
     executable_path: str | None = None
+    interpreter: Interpreter | None = Field(
+        None,
+        description=(
+            "env-script: the program that runs the entrypoint inside the environment: python "
+            "(the default), Rscript or julia. uv projects run python only."
+        ),
+    )
     entrypoint: str | None = None
     version: str | None = Field(None, max_length=50)
     default_command_template: str | None = None

@@ -16,11 +16,12 @@ def render_command_template(
     inputs: dict,
     workdir: Path,
 ) -> list[str]:
-    """Render a command template string into a split argument list.
+    """Render a command template into an argument list, without a shell.
 
-    Uses Python's :class:`string.Template` with ``safe_substitute``
-    to replace ``${variable}`` placeholders from the combined inputs
-    and built-in variables (``workdir``).
+    The template is split with :func:`shlex.split` first, then each word's
+    ``${name}`` placeholders are filled in from ``inputs`` and ``workdir``. So
+    an input's value always stays inside its word: spaces, quotes, ``--``
+    options or ``$(...)`` in a value cannot split it or add arguments.
 
     Parameters
     ----------
@@ -32,34 +33,43 @@ def render_command_template(
     workdir:
         The working directory path; available as ``${workdir}`` in the template.
 
-    Returns
-    -------
-    list[str]
-        The command split via :func:`shlex.split`.
-
     Raises
     ------
     CommandRenderError
-        If unresolved ``${…}`` placeholders remain after substitution.
+        If the template names a placeholder that has no value.
     """
-    variables = {**inputs, "workdir": str(workdir)}
+    variables = {key: str(value) for key, value in {**inputs, "workdir": workdir}.items()}
+    try:
+        words = shlex.split(template)
+    except ValueError as exc:
+        raise CommandRenderError(f"The command template cannot be split: {exc}") from None
 
-    tmpl = Template(template)
-    rendered = tmpl.safe_substitute(variables)
-
-    # Check for unresolved placeholders (${...} that weren't substituted)
-    remaining = Template.pattern.findall(rendered)
-    # Template.pattern groups: (escaped, named, braced, invalid)
-    unresolved = []
-    for match in remaining:
-        _, named, braced, _ = match
-        name = named or braced
-        if name:
-            unresolved.append(name)
-
+    unresolved: set[str] = set()
+    for word in words:
+        for _, named, braced, _ in Template.pattern.findall(word):
+            name = named or braced
+            if name and name not in variables:
+                unresolved.add(name)
     if unresolved:
-        raise CommandRenderError(
-            f"Unresolved template variables: {', '.join(sorted(set(unresolved)))}"
-        )
+        raise CommandRenderError(f"Unresolved template variables: {', '.join(sorted(unresolved))}")
 
-    return shlex.split(rendered)
+    # One pass per word: a value that looks like a placeholder stays as it is.
+    return [Template(word).safe_substitute(variables) for word in words]
+
+
+def inputs_as_options(inputs: dict) -> list[str]:
+    """A job's inputs as command-line options: ``--name value``; ``True`` is a bare
+    flag; ``False`` and ``None`` are left out; a list repeats the option."""
+    args: list[str] = []
+    for name, value in inputs.items():
+        option = f"--{name}"
+        if value is None or value is False:
+            continue
+        if value is True:
+            args.append(option)
+        elif isinstance(value, list):
+            for item in value:
+                args += [option, str(item)]
+        else:
+            args += [option, str(value)]
+    return args

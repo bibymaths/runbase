@@ -30,7 +30,8 @@ PostgreSQL optionally. Read `docs/architecture.md`,
   "thing.action", ...)`); add it to `WRITES`, the role matrix in
   `tests/test_auth.py`.
 - **Jobs run without a shell.** A tool's command template is split with
-  `shlex` and run in the job's working folder with a sanitised environment,
+  `shlex` before the inputs fill it in (a value is always one argument), and
+  run in the job's working folder with a sanitised environment,
   resource limits and a timeout. Do not add `shell=True`; a tool writes its
   outputs as files.
 - **Nothing project-specific in the template.** Runners, schedulers and hooks

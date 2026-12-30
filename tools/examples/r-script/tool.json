@@ -1,0 +1,20 @@
+{
+  "slug": "example-r-script",
+  "name": "Example R tool (renv)",
+  "description": "Summary statistics of a list of numbers, in R, with an renv lock file",
+  "runtime_type": "r",
+  "install_mode": "r-script",
+  "source_reference": "tools/examples/r-script",
+  "entrypoint": "summarise.R",
+  "version": "0.1.0",
+  "input_schema_json": {
+    "type": "object",
+    "properties": {
+      "values": { "type": "string", "description": "Numbers separated by commas", "pattern": "^-?[0-9.]+(,-?[0-9.]+)*$" }
+    },
+    "required": ["values"]
+  },
+  "output_schema_json": { "files": ["summary.json"], "primary": "summary.json" },
+  "artifact_rules_json": { "patterns": ["summary.json"] },
+  "resource_defaults_json": { "timeout_seconds": 60 }
+}

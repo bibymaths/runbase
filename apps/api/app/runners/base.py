@@ -32,6 +32,27 @@ _LOG_CHUNK_SIZE = 4096
 _SAFE_ENV_KEYS = {"PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP"}
 
 
+def setup_failure(exc: Exception) -> str:
+    """The reason a tool could not be set up, for the job's failure_reason."""
+    if isinstance(exc, CommandRenderError):
+        return str(exc)
+    return f"Could not set up the tool: {type(exc).__name__}: {exc}"
+
+
+def record_environment(db, job: Job, env_info: dict | None) -> None:
+    """Record what the job runs in (an ``env.resolved`` event), if anything."""
+    if env_info:
+        db.add(
+            JobEvent(
+                job_id=job.id,
+                level="info",
+                event_type="env.resolved",
+                message=f"Environment: {env_info.get('manager')}",
+                payload_json=env_info,
+            )
+        )
+
+
 class BaseRunner(ABC):
     """Abstract base class for job runners.
 
@@ -60,6 +81,15 @@ class BaseRunner(ABC):
         """What the job runs in, recorded on the job (an ``env.resolved`` event
         and the result's summary); None when there is nothing to record."""
         return None
+
+    def on_timeout(self, tool: Tool, workdir: Path) -> None:
+        """Called after a timed-out command was killed, for what it leaves
+        running (a Docker container); nothing by default."""
+
+    def job_env(self, tool: Tool) -> dict[str, str]:
+        """Variables the runner adds to the job's sanitised environment (an R
+        library, a Julia project); none by default."""
+        return {}
 
     @abstractmethod
     def collect_artifacts(self, job: Job, workdir: Path) -> list[Path]:
@@ -97,7 +127,7 @@ class BaseRunner(ABC):
         return env
 
     @staticmethod
-    def _make_preexec(timeout_seconds: int | None = None) -> object:
+    def _make_preexec(timeout_seconds: int | None = None, memory_mb: int | None = None) -> object:
         """Return a preexec_fn that sets resource limits on Linux.
 
         On non-Linux platforms returns *None* (no-op).
@@ -113,9 +143,12 @@ class BaseRunner(ABC):
                 hard = timeout_seconds + 60
                 resource.setrlimit(resource.RLIMIT_CPU, (timeout_seconds, hard))
 
-            # Address-space limit — 4 GiB
-            _4GB = 4 * 1024 * 1024 * 1024
-            resource.setrlimit(resource.RLIMIT_AS, (_4GB, _4GB))
+            # Address-space limit: the tool's memory_mb, else JOB_MEMORY_LIMIT_MB
+            # (0: none).
+            limit_mb = settings.job_memory_limit_mb if memory_mb is None else memory_mb
+            if limit_mb > 0:
+                limit = limit_mb * 1024 * 1024
+                resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 
         return _set_limits
 
@@ -168,8 +201,16 @@ class BaseRunner(ABC):
                 )
                 return
 
-            # Prepare workdir
-            workdir = self.prepare_workdir(job, tool)
+            # Prepare workdir. A tool that cannot be set up (a missing program,
+            # a failed build or install) fails the job with the reason.
+            try:
+                workdir = self.prepare_workdir(job, tool)
+            except Exception as exc:
+                reason = setup_failure(exc)
+                logger.warning("Job %s: %s", job.public_id, reason)
+                transition_status(db, job.id, "failed", exit_code=-1, failure_reason=reason)
+                record_result(db, job.id, success=False, summary={"reason": "setup_failed"})
+                return
             job.working_directory = str(workdir)
             db.commit()
 
@@ -191,23 +232,16 @@ class BaseRunner(ABC):
                 record_result(db, job.id, success=False, summary={"reason": "invalid_tool"})
                 return
             extra = {"environment": env_info} if env_info else {}
-            if env_info:
-                db.add(
-                    JobEvent(
-                        job_id=job.id,
-                        level="info",
-                        event_type="env.resolved",
-                        message=f"Environment: {env_info.get('manager')}",
-                        payload_json=env_info,
-                    )
-                )
-                db.commit()
+            record_environment(db, job, env_info)
+            db.commit()
             logger.info("Executing command for job %s: %s", job.public_id, cmd)
 
             # Subprocess execution
             timeout = job.timeout_seconds or settings.default_job_timeout
             env = self._sanitize_env(workdir)
-            preexec = self._make_preexec(timeout)
+            env.update(self.job_env(tool))
+            memory_mb = (tool.resource_defaults_json or {}).get("memory_mb")
+            preexec = self._make_preexec(timeout, int(memory_mb) if memory_mb else None)
 
             # Thread-safe queue collects (stream_type, content) tuples from
             # reader threads; the main thread drains it after join.
@@ -275,6 +309,7 @@ class BaseRunner(ABC):
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
+                self.on_timeout(tool, workdir)
                 # Pipes are now closed; join threads so all chunks are captured.
                 for t in threads:
                     t.join()

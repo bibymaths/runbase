@@ -104,7 +104,7 @@ curl -X POST http://localhost:8000/tools -H "$AUTH" -H 'Content-Type: applicatio
 
 Or register from the command line: `python -m app.tools register` takes
 `tool.json` files (or folders holding one), creates or updates each tool, and
-prints what changed; `--dry-run` only shows it. The template's five examples,
+prints what changed; `--dry-run` only shows it. The template's examples,
 in one go:
 
 ```bash

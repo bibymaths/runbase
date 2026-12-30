@@ -91,17 +91,21 @@ def build(db: Session, job: Job) -> IO[bytes]:
         tool_entity["softwareVersion"] = tool.version
     if env_event and env_event.payload_json:
         env = env_event.payload_json
-        name = f"{env.get('manager')} environment ({env.get('lock_file')})"
+        if env.get("image"):
+            name = f"{env.get('manager')} image {env['image']}"
+        elif env.get("lock_file"):
+            name = f"{env.get('manager')} environment ({env['lock_file']})"
+        else:
+            name = f"{env.get('manager')} ({env.get('jar') or env.get('binary') or 'tool'})"
         if env.get("environment"):
             name += f", {env['environment']}"
-        graph.append(
-            {
-                "@id": "#environment",
-                "@type": "SoftwareApplication",
-                "name": name,
-                "identifier": f"sha256:{env.get('lock_sha256')}",
-            }
-        )
+        # What pins the software: an image digest, a lock file, the jar or binary.
+        sha = env.get("lock_sha256") or env.get("jar_sha256") or env.get("binary_sha256")
+        identifier = env.get("image_digest") or (f"sha256:{sha}" if sha else None)
+        entity = {"@id": "#environment", "@type": "SoftwareApplication", "name": name}
+        if identifier:
+            entity["identifier"] = identifier
+        graph.append(entity)
         tool_entity["softwareRequirements"] = {"@id": "#environment"}
     graph.append({k: v for k, v in tool_entity.items() if v is not None})
 

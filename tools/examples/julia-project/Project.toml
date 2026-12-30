@@ -1,0 +1,7 @@
+# Example julia-project tool's environment. No dependencies, so it
+# instantiates offline. A real tool lists its packages under [deps]
+# (Pkg.add), and Manifest.toml pins their exact versions.
+[deps]
+
+[compat]
+julia = "1.10"

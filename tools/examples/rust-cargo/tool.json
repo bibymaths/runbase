@@ -1,0 +1,17 @@
+{
+  "slug": "example-rust-cargo",
+  "name": "Example Rust tool (cargo)",
+  "description": "Word statistics for a text, built from source with cargo",
+  "runtime_type": "rust",
+  "install_mode": "cargo",
+  "source_reference": "tools/examples/rust-cargo",
+  "version": "0.1.0",
+  "input_schema_json": {
+    "type": "object",
+    "properties": { "text": { "type": "string", "description": "The text to measure" } },
+    "required": ["text"]
+  },
+  "output_schema_json": { "files": ["stats.json"], "primary": "stats.json" },
+  "artifact_rules_json": { "patterns": ["stats.json"] },
+  "resource_defaults_json": { "timeout_seconds": 60 }
+}

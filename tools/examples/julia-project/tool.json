@@ -1,0 +1,20 @@
+{
+  "slug": "example-julia-project",
+  "name": "Example Julia tool",
+  "description": "Statistics of a series of numbers, in Julia, with a Manifest.toml",
+  "runtime_type": "julia",
+  "install_mode": "julia-project",
+  "source_reference": "tools/examples/julia-project",
+  "entrypoint": "main.jl",
+  "version": "0.1.0",
+  "input_schema_json": {
+    "type": "object",
+    "properties": {
+      "values": { "type": "string", "description": "Numbers separated by commas", "pattern": "^-?[0-9.]+(,-?[0-9.]+)*$" }
+    },
+    "required": ["values"]
+  },
+  "output_schema_json": { "files": ["stats.json"], "primary": "stats.json" },
+  "artifact_rules_json": { "patterns": ["stats.json"] },
+  "resource_defaults_json": { "timeout_seconds": 120 }
+}

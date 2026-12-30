@@ -105,7 +105,7 @@ class TestRegistry:
 
     def test_unknown_runtime_raises(self) -> None:
         with pytest.raises(UnknownRunnerError, match="No runner registered"):
-            get_runner("rust", "cargo")
+            get_runner("cobol", "punch-cards")
 
     def test_list_runners_returns_all_four(self) -> None:
         runners = list_runners()

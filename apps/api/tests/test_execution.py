@@ -103,6 +103,40 @@ class TestCommandRendering:
         )
         assert cmd == ["echo", "/w"]
 
+    # An input's value is one argument, whatever it holds: it cannot add
+    # options or split (the template is split first, then filled in).
+    @pytest.mark.parametrize(
+        "value",
+        ["two words", "x --overwrite /etc/passwd", "a'b", 'say "hi"', "$(rm -rf ~)", "${workdir}",
+         "", "  padded  ", "line\nbreak"],
+    )  # fmt: skip
+    def test_a_value_is_one_argument(self, value) -> None:
+        cmd = render_command_template("tool --text ${text} --n 1", {"text": value}, Path("/w"))
+        assert cmd == ["tool", "--text", value, "--n", "1"]
+
+    def test_a_value_inside_a_word_stays_in_it(self) -> None:
+        cmd = render_command_template(
+            "tool --out=${workdir}/${name}.csv", {"name": "my run"}, Path("/w")
+        )
+        assert cmd == ["tool", "--out=/w/my run.csv"]
+
+    def test_quoting_in_the_template_still_works(self) -> None:
+        cmd = render_command_template("tool --label 'a fixed label' ${x}", {"x": "1"}, Path("/w"))
+        assert cmd == ["tool", "--label", "a fixed label", "1"]
+
+    def test_numbers_and_flags_are_text(self) -> None:
+        cmd = render_command_template("tool ${n} ${f}", {"n": 3, "f": True}, Path("/w"))
+        assert cmd == ["tool", "3", "True"]
+
+    def test_unresolved_names_come_from_the_template_not_values(self) -> None:
+        with pytest.raises(CommandRenderError, match="missing"):
+            render_command_template("tool ${a} ${missing}", {"a": "${b}"}, Path("/w"))
+        # A value that looks like a placeholder is just text.
+        assert render_command_template("tool ${a}", {"a": "${b}"}, Path("/w")) == [
+            "tool",
+            "${b}",
+        ]
+
 
 # ── Tool Service ────────────────────────────────────────────────────────────
 

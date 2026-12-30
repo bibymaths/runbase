@@ -310,4 +310,26 @@ CREATE INDEX ix_job_dependencies_depends_on_id ON job_dependencies (depends_on_i
 
 UPDATE alembic_version SET version_num='0006_job_dependencies' WHERE alembic_version.version_num = '0005_sweeps';
 
+-- Running upgrade 0006_job_dependencies -> 0007_generic_runtimes
+
+ALTER TABLE tools DROP CONSTRAINT ck_tools_runtime_type;
+
+ALTER TABLE tools DROP CONSTRAINT ck_tools_install_mode;
+
+ALTER TABLE tools ADD CONSTRAINT ck_tools_install_mode CHECK (install_mode IN ('submodule', 'pypi', 'binary', 'env-script', 'executable'));
+
+UPDATE alembic_version SET version_num='0007_generic_runtimes' WHERE alembic_version.version_num = '0006_job_dependencies';
+
+-- Running upgrade 0007_generic_runtimes -> 0008_tool_interpreter
+
+ALTER TABLE tools ADD COLUMN interpreter VARCHAR(40);
+
+UPDATE alembic_version SET version_num='0008_tool_interpreter' WHERE alembic_version.version_num = '0007_generic_runtimes';
+
+-- Running upgrade 0008_tool_interpreter -> 0009_install_mode_unchecked
+
+ALTER TABLE tools DROP CONSTRAINT ck_tools_install_mode;
+
+UPDATE alembic_version SET version_num='0009_install_mode_unchecked' WHERE alembic_version.version_num = '0008_tool_interpreter';
+
 COMMIT;
