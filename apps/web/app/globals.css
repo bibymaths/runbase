@@ -32,3 +32,40 @@
     @apply border-[hsl(var(--border))];
   }
 }
+
+/* The landing page's run trace (components/brand/run-trace.tsx). */
+.run-trace__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: run-trace-draw 1.6s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.run-trace__stop {
+  animation: run-trace-stop 0.35s ease-out both;
+}
+.run-trace__status {
+  font-size: 15px;
+  font-weight: 500;
+  fill: currentColor;
+}
+.run-trace__detail {
+  font-size: 12.5px;
+  fill: hsl(var(--muted-foreground));
+}
+@keyframes run-trace-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes run-trace-stop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-trace__line,
+  .run-trace__stop {
+    animation: none;
+  }
+}

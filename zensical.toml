@@ -35,6 +35,9 @@ nav = [
 
 [project.theme]
 language = "en"
+# The mark in white, for the teal header; the favicon has its own light tile.
+logo = "assets/images/logo.svg"
+favicon = "assets/favicon/favicon.svg"
 features = [
   "content.code.annotate",
   "content.code.copy",
