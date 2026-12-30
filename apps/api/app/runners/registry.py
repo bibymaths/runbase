@@ -16,6 +16,7 @@ from app.runners.cpp_binary import CppBinaryRunner
 from app.runners.cpp_submodule import CppSubmoduleRunner
 from app.runners.env_script import EnvScriptRunner
 from app.runners.executable import ExecutableRunner
+from app.runners.jar import JarRunner
 from app.runners.local_runner import LocalRunner
 from app.runners.python_pypi import PythonPypiRunner
 from app.runners.python_submodule import PythonSubmoduleRunner
@@ -69,6 +70,7 @@ def get_runner(runtime_type: str, install_mode: str) -> BaseRunner:
 _ANY_LANGUAGE: dict[str, type[BaseRunner]] = {
     "executable": ExecutableRunner,
     "cargo": CargoRunner,
+    "jar": JarRunner,
     # pixi environments hold R and Julia as well as Python (interpreter).
     "env-script": EnvScriptRunner,
 }

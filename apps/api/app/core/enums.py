@@ -31,6 +31,8 @@ class InstallMode(StrEnum):
     executable = "executable"
     # A Rust crate built with cargo, then its binary run (CargoRunner).
     cargo = "cargo"
+    # A jar (JVM languages), or one built with Maven or Gradle (JarRunner).
+    jar = "jar"
 
 
 class EventLevel(StrEnum):

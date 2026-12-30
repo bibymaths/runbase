@@ -102,7 +102,7 @@ On Linux, `BaseRunner._make_preexec()` sets process resource limits before `exec
 | Limit | Value | Purpose |
 |---|---|---|
 | `RLIMIT_CPU` | `timeout + 60s` | Hard CPU time limit with grace period |
-| `RLIMIT_AS` | `4 GB` | Address space cap to prevent memory exhaustion |
+| `RLIMIT_AS` | the tool's `memory_mb`, else `JOB_MEMORY_LIMIT_MB` (4096 MiB; 0 for none) | Address space cap to prevent memory exhaustion |
 
 These limits apply to the subprocess and all its children.
 

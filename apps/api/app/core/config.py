@@ -137,6 +137,12 @@ class Settings(BaseSettings):
     # first one is slow.
     build_timeout_seconds: int = Field(1800, gt=0)
 
+    # The address space each job may use, in MiB (RLIMIT_AS, on Linux); 0 for
+    # no limit. A tool's resource_defaults_json memory_mb overrides it. Some
+    # runtimes reserve far more than they use (the JVM sizes its heap from the
+    # machine's memory: jar tools pass -Xmx1g unless told otherwise).
+    job_memory_limit_mb: int = Field(4096, ge=0)
+
     # The licence of jobs' RO-Crates (GET /jobs/{id}/ro-crate), as a URL, e.g.
     # https://creativecommons.org/licenses/by/4.0/. Empty: the crate says that
     # no licence was set.

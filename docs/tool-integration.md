@@ -15,6 +15,7 @@ Runbase runs tools in any language. `runtime_type` is a label for the tool's lan
 | any | `env-script` | `EnvScriptRunner` | A Python, R or Julia script run inside a pixi or uv project's environment |
 | any | `executable` | `ExecutableRunner` | A program in any language: Rust, Go, Fortran, C, a script with a shebang |
 | `rust` | `cargo` | `CargoRunner` | A Rust crate built with `cargo build --release --locked`, then run |
+| `java`, `kotlin`, ... | `jar` | `JarRunner` | A jar, or a Maven or Gradle project built into one, run with `java` |
 
 The worker picks the runner from this table for each job; see
 [Execution backend](execution-backend.md#runner-registry).
@@ -46,6 +47,34 @@ settings, and no other variables, and has `BUILD_TIMEOUT_SECONDS`. A failed
 build fails the job with cargo's last lines (the whole log is `build.log` in
 the build folder). Each job records the `Cargo.lock` hash, `rustc --version`
 and the binary's SHA-256. See `tools/examples/rust-cargo/`.
+
+## Java and other JVM languages (`jar`)
+
+`source_reference` is a `.jar` file, run as it is, or a project folder with
+`pom.xml` (Maven) or `build.gradle(.kts)` (Gradle, through its `gradlew` when
+it has one). A project is mirrored into the tool's build folder before each
+job, so its own folder stays clean, and built there with
+`mvn -B -q package -DskipTests` or `gradle --no-daemon -q build -x test`.
+The build sees `JAVA_HOME`, `MAVEN_OPTS`, `MAVEN_ARGS`, `GRADLE_USER_HOME`
+and `GRADLE_OPTS` besides `PATH`, `HOME` and the proxy settings.
+
+| Field | Meaning |
+|---|---|
+| `entrypoint` | a project's jar, relative to it; default the one jar in `target/` or `build/libs/` |
+| `package_name` | optional: a main class, run with `-cp` instead of `-jar` |
+| `resource_defaults_json.java_options` | JVM options, a list; default `["-Xmx1g"]` |
+
+The job runs `java <java_options> -jar <jar> <arguments>` with
+`$JAVA_HOME/bin/java` when the worker has `JAVA_HOME`, else the `java` on
+`PATH`. The arguments are the command template, or the inputs as options.
+Each job records the Java version, the jar's SHA-256 and the build file's.
+
+The JVM sizes its heap from the machine's memory unless told otherwise, and
+then does not start inside the job's memory limit (`JOB_MEMORY_LIMIT_MB`,
+4096 MiB by default, or the tool's `memory_mb`), which is why `-Xmx1g` is
+the default. A larger heap needs a larger `memory_mb`; above about 2 GiB of
+heap the JVM's other reservations need room too. See
+`tools/examples/java-jar/`.
 
 ## Scripts in a pixi or uv environment (`env-script`)
 

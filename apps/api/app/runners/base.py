@@ -97,7 +97,7 @@ class BaseRunner(ABC):
         return env
 
     @staticmethod
-    def _make_preexec(timeout_seconds: int | None = None) -> object:
+    def _make_preexec(timeout_seconds: int | None = None, memory_mb: int | None = None) -> object:
         """Return a preexec_fn that sets resource limits on Linux.
 
         On non-Linux platforms returns *None* (no-op).
@@ -113,9 +113,12 @@ class BaseRunner(ABC):
                 hard = timeout_seconds + 60
                 resource.setrlimit(resource.RLIMIT_CPU, (timeout_seconds, hard))
 
-            # Address-space limit — 4 GiB
-            _4GB = 4 * 1024 * 1024 * 1024
-            resource.setrlimit(resource.RLIMIT_AS, (_4GB, _4GB))
+            # Address-space limit: the tool's memory_mb, else JOB_MEMORY_LIMIT_MB
+            # (0: none).
+            limit_mb = settings.job_memory_limit_mb if memory_mb is None else memory_mb
+            if limit_mb > 0:
+                limit = limit_mb * 1024 * 1024
+                resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 
         return _set_limits
 
@@ -219,7 +222,8 @@ class BaseRunner(ABC):
             # Subprocess execution
             timeout = job.timeout_seconds or settings.default_job_timeout
             env = self._sanitize_env(workdir)
-            preexec = self._make_preexec(timeout)
+            memory_mb = (tool.resource_defaults_json or {}).get("memory_mb")
+            preexec = self._make_preexec(timeout, int(memory_mb) if memory_mb else None)
 
             # Thread-safe queue collects (stream_type, content) tuples from
             # reader threads; the main thread drains it after join.

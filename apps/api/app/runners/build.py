@@ -98,3 +98,24 @@ def version_of(command: list[str]) -> str | None:
         return None
     text = (out.stdout or out.stderr or "").strip()
     return text.splitlines()[0] if text else None
+
+
+def mirror(source: Path, dest: Path, keep: tuple[str, ...] = ()) -> None:
+    """Make ``dest`` a copy of ``source``, keeping the build outputs named in
+    ``keep`` (top-level folders) so the build tool can build incrementally.
+    Files gone from ``source`` are removed from ``dest``; times are kept."""
+    skip = {".git", *keep}
+    dest.mkdir(parents=True, exist_ok=True)
+    for item in dest.iterdir():
+        if item.name in skip:
+            continue
+        if not (source / item.name).exists() or (source / item.name).is_dir() != item.is_dir():
+            shutil.rmtree(item) if item.is_dir() and not item.is_symlink() else item.unlink()
+    for item in source.iterdir():
+        if item.name in skip:
+            continue
+        target = dest / item.name
+        if item.is_dir() and not item.is_symlink():
+            mirror(item, target)
+        elif not target.exists() or target.stat().st_mtime_ns != item.stat().st_mtime_ns:
+            shutil.copy2(item, target)
