@@ -109,14 +109,49 @@ reads `infra/.env` at build time. Real environment variables win over both.
 | `SEASHELLS_URL` | `https://seashells.io` | Seashells server URL |
 | `CORS_ORIGINS` | `http://localhost:3000` | Browser origins allowed to call the API, comma-separated; `*` and localhost are refused in production |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Where the browser reaches the API (web app, build time) |
+| `AUTH_MODE` | `jwt` | `jwt`, `single-user` or `none` (see [Authentication](#authentication)) |
+| `JWT_SECRET` | random per process | Signs the tokens; 32+ characters, required in production |
+| `JWT_EXPIRE_MINUTES` | `480` | How long a login lasts |
+| `ADMIN_USERNAME` | empty | `single-user`: the admin; `jwt`: the first admin, created at start-up |
+| `ADMIN_PASSWORD` | empty | Their password (12+ characters) |
 | `ENV_FILE` | `infra/.env` and `apps/api/.env` | Which `.env` files the API reads, separated by `:`; empty for none |
 
 ### Production
 
 With `ENVIRONMENT=production`, the API checks its settings at start-up and
-refuses to start, naming each problem. Today it checks that `CORS_ORIGINS`
-names the web app's public origin (not `*`, not localhost); the
-authentication settings join the check with real logins (#27).
+refuses to start, naming each problem:
+
+- `AUTH_MODE` is not `none`;
+- `JWT_SECRET` has 32 or more characters (`jwt` and `single-user`);
+- `single-user` has `ADMIN_USERNAME` and an `ADMIN_PASSWORD` of 12 or more
+  characters;
+- `CORS_ORIGINS` names the web app's public origin (not `*`, not localhost).
+
+### Authentication
+
+`AUTH_MODE` chooses who may use the API, with the same settings and
+behaviour as studybase:
+
+| Mode | Who | Roles |
+|---|---|---|
+| `jwt` (default) | users with passwords in the `users` table; `POST /auth/login` issues a JSON Web Token signed with `JWT_SECRET`, valid for `JWT_EXPIRE_MINUTES` | `user` or `admin`, read from the database on every request |
+| `single-user` | one admin, `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` |
+| `none` | no login: requests from this machine only (loopback), as an admin | `admin`; refused in production |
+
+Passwords are hashed with scrypt from Python's standard library. In `jwt`
+mode, the first admin is created at start-up from `ADMIN_USERNAME` (an
+email) and `ADMIN_PASSWORD`; more users come from the web app's admin
+routes, `POST /admin/users`, or the command line:
+
+```bash
+cd apps/api
+uv run python scripts/create_user.py --email ada@example.org --role admin
+```
+
+Without `JWT_SECRET`, development uses a random secret per process, so
+logins end when the API restarts. With studybase next to it, the same
+`AUTH_MODE`, users (log in with the same name) and `JWT_SECRET` let one login
+work for both APIs.
 
 ---
 
@@ -212,7 +247,7 @@ For production, replace with an S3-compatible backend using the same interface. 
 - [ ] Set strong database credentials
 - [ ] Enable HTTPS on API and frontend
 - [ ] Configure CORS origins for production domains only
-- [ ] Implement authentication enforcement (currently stub)
+- [ ] Set `JWT_SECRET` (32+ characters) and keep `AUTH_MODE` at `jwt` or `single-user`
 - [ ] Set appropriate resource limits for job execution
 - [ ] Review artifact storage permissions
 - [ ] Use a secrets manager for environment variables

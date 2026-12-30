@@ -114,7 +114,9 @@ def test_production_refuses_localhost_origins():
 
 
 def test_production_with_its_values_is_fine():
-    s = _settings(environment="production", cors_origins="https://jobs.example.org")
+    s = _settings(
+        environment="production", cors_origins="https://jobs.example.org", jwt_secret="s" * 32
+    )
     assert s.production_problems() == []
 
 

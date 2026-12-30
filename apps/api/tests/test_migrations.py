@@ -116,6 +116,8 @@ def test_app_startup_migrates_the_configured_database(tmp_path, monkeypatch):
     url = f"sqlite:///{db_file}"
     monkeypatch.setattr(settings, "database_url", url)
     monkeypatch.setattr(settings, "auto_migrate", True)
+    monkeypatch.setattr(settings, "admin_username", "first@example.org")
+    monkeypatch.setattr(settings, "admin_password", "first admin password")
     monkeypatch.setattr(session, "_engine", None)
     monkeypatch.setattr(session, "_sessionmaker", None)
     try:
@@ -131,7 +133,7 @@ def test_app_startup_migrates_the_configured_database(tmp_path, monkeypatch):
 
         engine = create_engine_for(url)
         with engine.connect() as conn:
-            # The dev user the start-up seeds is there too.
+            # The first admin (ADMIN_USERNAME) is created at start-up.
             assert conn.execute(text("SELECT count(*) FROM users")).scalar() == 1
         engine.dispose()
     finally:

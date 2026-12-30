@@ -45,6 +45,23 @@ class Settings(BaseSettings):
     # The web app's accent colour until a user picks one.
     accent_color: Accent = "turquoise"
 
+    # Who may use the API (see docs/deployment.md#authentication), as in studybase:
+    #   jwt (default): users with passwords (users table); POST /auth/login
+    #       issues a JSON Web Token.  Roles: user (submits jobs) < admin.
+    #   single-user: one admin, ADMIN_USERNAME / ADMIN_PASSWORD below.
+    #   none: no login; only requests from this machine are accepted, as an
+    #       admin (local use only; refused in production).
+    auth_mode: Literal["none", "single-user", "jwt"] = "jwt"
+    # Secret that signs the tokens (32+ characters; required in production).
+    # Unset in development: a random one per process (logins end on restart).
+    jwt_secret: str | None = None
+    # How long a login lasts, in minutes.
+    jwt_expire_minutes: int = Field(480, gt=0)
+    # single-user: the one admin.  jwt: the first admin, created at start-up
+    # when no user of that name (an email) exists.
+    admin_username: str | None = None
+    admin_password: str | None = None
+
     # Database connection string (SQLAlchemy URL).
     #   SQLite (default, no server needed): sqlite:///./data/app.db
     #   PostgreSQL (install the "postgres" extra):
@@ -93,6 +110,16 @@ class Settings(BaseSettings):
         if self.environment != "production":
             return []
         problems = []
+        if self.auth_mode == "none":
+            problems.append("AUTH_MODE is none: use jwt or single-user in production")
+        if self.auth_mode in {"jwt", "single-user"} and len(self.jwt_secret or "") < 32:
+            problems.append("JWT_SECRET is not set or shorter than 32 characters")
+        if self.auth_mode == "single-user" and (
+            not self.admin_username or len(self.admin_password or "") < 12
+        ):
+            problems.append(
+                "ADMIN_USERNAME and ADMIN_PASSWORD (12+ characters) are needed for single-user"
+            )
         origins = self.cors_origin_list()
         if "*" in origins:
             problems.append("CORS_ORIGINS is '*': list the allowed origins instead")

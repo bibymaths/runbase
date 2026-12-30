@@ -5,16 +5,16 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.api.deps import Principal, require_user
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.settings import UserPreference
 from app.schemas.common import SuccessResponse
 from app.schemas.settings import UserPreferenceRead, UserPreferenceUpdate
+from app.services import audit_service
 
+# The caller's own preferences.
 router = APIRouter(prefix="/preferences", tags=["preferences"])
-
-# TODO: Replace with real user extraction from auth token before production.
-_STUB_USER_ID = "00000000-0000-0000-0000-000000000000"
 
 
 @router.get(
@@ -26,12 +26,14 @@ _STUB_USER_ID = "00000000-0000-0000-0000-000000000000"
         "when none are saved."
     ),
 )
-def get_preferences(db: Session = Depends(get_db)) -> UserPreferenceRead:
+def get_preferences(
+    db: Session = Depends(get_db), user: Principal = Depends(require_user)
+) -> UserPreferenceRead:
     """Fetch the current user's display preferences."""
-    pref = db.query(UserPreference).filter(UserPreference.user_id == _STUB_USER_ID).first()
+    pref = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
     if not pref:
         # The schema's defaults, in memory; nothing is written until a PUT.
-        return UserPreferenceRead(user_id=_STUB_USER_ID, accent_color=settings.accent_color)
+        return UserPreferenceRead(user_id=user.id, accent_color=settings.accent_color)
     return UserPreferenceRead.model_validate(pref)
 
 
@@ -44,11 +46,12 @@ def get_preferences(db: Session = Depends(get_db)) -> UserPreferenceRead:
 def update_preferences(
     body: UserPreferenceUpdate,
     db: Session = Depends(get_db),
+    user: Principal = Depends(require_user),
 ) -> UserPreferenceRead:
     """Upsert the current user's display preferences."""
-    pref = db.query(UserPreference).filter(UserPreference.user_id == _STUB_USER_ID).first()
+    pref = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
     if not pref:
-        pref = UserPreference(user_id=_STUB_USER_ID)
+        pref = UserPreference(user_id=user.id)
         db.add(pref)
 
     # A null field means "leave as is": the columns are NOT NULL.
@@ -57,6 +60,7 @@ def update_preferences(
         setattr(pref, field, value)
 
     db.commit()
+    audit_service.record(db, user, "preferences.update", "user", user.id, update_data)
     db.refresh(pref)
     return UserPreferenceRead.model_validate(pref)
 
@@ -67,10 +71,13 @@ def update_preferences(
     summary="Reset current user preferences",
     description="Delete the preference record for the authenticated user, restoring all defaults.",
 )
-def reset_preferences(db: Session = Depends(get_db)) -> SuccessResponse:
+def reset_preferences(
+    db: Session = Depends(get_db), user: Principal = Depends(require_user)
+) -> SuccessResponse:
     """Delete the current user's preference record."""
-    pref = db.query(UserPreference).filter(UserPreference.user_id == _STUB_USER_ID).first()
+    pref = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
     if pref:
         db.delete(pref)
         db.commit()
+    audit_service.record(db, user, "preferences.reset", "user", user.id)
     return SuccessResponse(message="Preferences reset to defaults.")

@@ -2,14 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { projectName } from "@/lib/project";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -21,7 +19,8 @@ export default function LoginPage() {
     try {
       await api.login(email, password);
       toast.success("Signed in successfully");
-      router.push("/dashboard");
+      // A full load, so every part of the page sees the new login.
+      window.location.assign("/dashboard");
     } catch (err) {
       toast.error((err as Error).message ?? "Authentication failed");
     } finally {
@@ -51,12 +50,12 @@ export default function LoginPage() {
                 htmlFor="email"
                 className="block text-sm font-medium"
               >
-                Email
+                Email or username
               </label>
               <input
                 id="email"
-                type="email"
-                autoComplete="email"
+                type="text"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

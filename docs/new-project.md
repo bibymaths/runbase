@@ -35,6 +35,8 @@ The API reads `infra/.env` (then `apps/api/.env`); the web app reads
 
 | Setting | Why |
 |---|---|
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | the first admin (an email and 12+ characters), created at start-up |
+| `JWT_SECRET` | signs logins; without it they end when the API restarts |
 | `PROJECT_NAME` | shown in the API docs and the web app |
 | `DATABASE_URL` | PostgreSQL instead of the default SQLite file |
 | `ARTIFACT_STORAGE_ROOT` | where job folders and artifacts are kept |
@@ -62,6 +64,20 @@ npm run dev                       # http://localhost:3000
 The database is a SQLite file, `apps/api/data/app.db`, created on first start.
 API docs: <http://localhost:8000/docs>.
 
+Every request needs a login. Log in as the admin from step 3, in the web app
+(**Log in**) or with curl:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8000/auth/login -H 'Content-Type: application/json' \
+    -d '{"username": "ada@acme.example", "password": "your admin password"}' \
+    | python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])')
+AUTH="Authorization: Bearer $TOKEN"
+```
+
+Add more users with `uv run python scripts/create_user.py --email … --role user`
+(in `apps/api`) or `POST /admin/users`. A `user` submits jobs; an `admin` also
+registers tools.
+
 ## 5. Register a first tool
 
 A tool is a command template: `${name}` placeholders are filled from a job's
@@ -80,7 +96,8 @@ cat > hello-tool.json <<'JSON'
   "artifact_rules_json": {"patterns": ["*.txt"]}
 }
 JSON
-curl -X POST http://localhost:8000/tools -H 'Content-Type: application/json' -d @hello-tool.json
+curl -X POST http://localhost:8000/tools -H "$AUTH" -H 'Content-Type: application/json' \
+    -d @hello-tool.json
 ```
 
 That is `POST /tools`; [Tool integration](tool-integration.md) covers the
@@ -90,7 +107,7 @@ examples in `tools/examples/`.
 ## 6. Submit a job
 
 ```bash
-curl -X POST http://localhost:8000/jobs -H 'Content-Type: application/json' \
+curl -X POST http://localhost:8000/jobs -H "$AUTH" -H 'Content-Type: application/json' \
     -d '{"tool_slug": "hello", "input_json": {"name": "world"}}'
 ```
 
@@ -110,8 +127,8 @@ its output and `GET /jobs/<public_id>/artifacts` the kept files, which
 
 ## 7. Deploy
 
-Set `ENVIRONMENT=production` and `CORS_ORIGINS` (the web app's public origin)
-in `infra/.env`; the API refuses to start in production while a required
+Set `ENVIRONMENT=production`, a `JWT_SECRET` of 32+ characters and
+`CORS_ORIGINS` (the web app's public origin) in `infra/.env`; the API refuses to start in production while a required
 setting is missing, and names it.
 
 - **Without Docker:** run the API (`uvicorn` or `gunicorn` with Uvicorn

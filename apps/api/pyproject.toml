@@ -13,8 +13,8 @@ dependencies = [
     "pydantic-settings>=2.2.1",
     "python-multipart>=0.0.9",
     "httpx>=0.27.0",
-    "python-jose[cryptography]>=3.3.0",
-    "passlib[bcrypt]>=1.7.4",
+    # JSON Web Tokens for AUTH_MODE=jwt and single-user (passwords use stdlib scrypt).
+    "pyjwt>=2.10",
 ]
 
 [project.optional-dependencies]

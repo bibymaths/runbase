@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.api.deps import Principal, require_user
 from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.artifact import Artifact
@@ -29,9 +30,16 @@ from app.schemas.job import (
     JobSummary,
     StreamTypeFilter,
 )
-from app.services import job_service, log_service
+from app.services import audit_service, job_service, log_service
 
-router = APIRouter(prefix="/jobs", tags=["jobs"])
+# Every route needs a login; a user may cancel or retry only their own jobs.
+router = APIRouter(prefix="/jobs", tags=["jobs"], dependencies=[Depends(require_user)])
+
+
+def _check_owner(job: Job, user: Principal) -> None:
+    if not user.is_admin and job.user_id != user.id:
+        raise HTTPException(status_code=403, detail="This is another user's job.")
+
 
 # Allowed sort columns exposed as a Literal type for automatic 422 validation
 JobSortField = Literal["created_at", "started_at", "finished_at", "status", "tool_id"]
@@ -96,12 +104,15 @@ def list_jobs(
         422: {"description": "Tool inactive or invalid input"},
     },
 )
-def submit_job(body: JobCreate, db: Session = Depends(get_db)) -> JobRead:
-    """Submit a new computation job for the specified tool."""
+def submit_job(
+    body: JobCreate, db: Session = Depends(get_db), user: Principal = Depends(require_user)
+) -> JobRead:
+    """Submit a new computation job for the specified tool, owned by the caller."""
     try:
         job = job_service.submit_job(
             db=db,
             tool_slug=body.tool_slug,
+            user_id=user.id,
             input_json=body.input_json,
             submit_source=body.submit_source,
             timeout_seconds=body.timeout_seconds,
@@ -109,6 +120,7 @@ def submit_job(body: JobCreate, db: Session = Depends(get_db)) -> JobRead:
         )
     except AppError:
         raise
+    audit_service.record(db, user, "job.submit", "job", job.public_id, {"tool": body.tool_slug})
     return JobRead.model_validate(job)
 
 
@@ -134,13 +146,16 @@ def cancel_job(
     public_id: str,
     body: JobCancel | None = None,
     db: Session = Depends(get_db),
+    user: Principal = Depends(require_user),
 ) -> SuccessResponse:
     """Cancel a pending, queued, or running job."""
     reason = body.reason if body else None
+    _check_owner(_get_job_or_404(public_id, db), user)
     try:
         job_service.cancel_job(db, public_id, reason=reason)
     except AppError:
         raise
+    audit_service.record(db, user, "job.cancel", "job", public_id, {"reason": reason})
     return SuccessResponse(message="Job cancelled.")
 
 
@@ -151,12 +166,16 @@ def cancel_job(
     summary="Retry a job",
     responses={404: {"description": "Job not found"}, 409: {"description": "Job not retryable"}},
 )
-def retry_job(public_id: str, db: Session = Depends(get_db)) -> JobRead:
+def retry_job(
+    public_id: str, db: Session = Depends(get_db), user: Principal = Depends(require_user)
+) -> JobRead:
     """Create a new job from the same inputs as a failed/cancelled/timed-out job."""
+    _check_owner(_get_job_or_404(public_id, db), user)
     try:
         new_job = job_service.retry_job(db, public_id)
     except AppError:
         raise
+    audit_service.record(db, user, "job.retry", "job", new_job.public_id, {"retry_of": public_id})
     return JobRead.model_validate(new_job)
 
 

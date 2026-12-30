@@ -23,6 +23,11 @@ default, PostgreSQL optionally. Read `docs/architecture.md`,
   (`python apps/api/scripts/dump_schema.py`). Tests fail when the models, the
   migrations and `schema.sql` disagree. Use the column types in
   `app/db/types.py` (`UTCDateTime`, `JSONB`), so both backends behave alike.
+- **Every write is protected and audited.** A new write endpoint needs a role
+  (`Depends(require_user)` or `Depends(require_admin)` from `app.api.deps`)
+  and records an audit row with the user (`audit_service.record(db, user,
+  "thing.action", ...)`); add it to `WRITES`, the role matrix in
+  `tests/test_auth.py`.
 - **Jobs run without a shell.** A tool's command template is split with
   `shlex` and run in the job's working folder with a sanitised environment,
   resource limits and a timeout. Do not add `shell=True`; a tool writes its
