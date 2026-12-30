@@ -8,8 +8,12 @@ class Settings(BaseSettings):
     app_name: str = "AlgoCell API"
     debug: bool = False
 
-    # Database
-    database_url: str = "postgresql+psycopg://algocell:algocell@localhost:5432/algocell"
+    # Database (SQLAlchemy URL).
+    #   SQLite (default, no server needed): sqlite:///./data/app.db
+    #   PostgreSQL (install the "postgres" extra):
+    #     postgresql+psycopg://user:password@host:5432/dbname
+    # A relative SQLite path is resolved from the working directory.
+    database_url: str = "sqlite:///./data/app.db"
 
     # Storage
     artifact_storage_root: str = "storage_data"

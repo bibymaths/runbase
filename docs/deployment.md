@@ -1,6 +1,9 @@
 # Deployment
 
-AlgoCell can run locally for development or be deployed to production with Docker and a managed PostgreSQL instance.
+AlgoCell runs on a single machine with no Docker and no root: the default
+database is a SQLite file, so Python, [uv](https://docs.astral.sh/uv/) and
+Node.js are all it needs. PostgreSQL is fully supported through
+`DATABASE_URL`, and Docker is optional.
 
 ---
 
@@ -9,32 +12,44 @@ AlgoCell can run locally for development or be deployed to production with Docke
 ### Prerequisites
 
 - Python 3.12+
-- Node.js 18+ and npm
-- Docker (for PostgreSQL)
+- Node.js 20+ and npm
 - [uv](https://docs.astral.sh/uv/) (recommended Python package manager)
+- Optional: PostgreSQL (a server, or Docker to run one)
 
-### 1. Start PostgreSQL
+### 1. Choose a database
+
+**SQLite (default).** Nothing to install or start. The API and the worker use
+`sqlite:///./data/app.db`, a file under `apps/api/data/` that is created on
+first use. Every connection turns on foreign keys and WAL journalling, so the
+API and the worker can use the file at the same time.
+
+**PostgreSQL (optional).** Install the driver and point `DATABASE_URL` at the
+server:
+
+```bash
+cd apps/api
+uv sync --extra dev --extra postgres
+export DATABASE_URL=postgresql+psycopg://algocell:algocell@localhost:5432/algocell
+```
+
+With Docker, `infra/docker-compose.yml` starts a PostgreSQL 16 server with
+that user, password and database:
 
 ```bash
 cd infra
 docker compose up -d
 ```
 
-This starts PostgreSQL 16 on port 5432 with:
-
-- User: `algocell`
-- Password: `algocell`
-- Database: `algocell`
-- Schema auto-initialized from `packages/db/schema.sql`
+Name the driver in the URL: `postgresql+psycopg://` (psycopg 3, the
+`postgres` extra). A bare `postgresql://` asks SQLAlchemy for the same driver.
 
 ### 2. Start the API
 
 ```bash
 cd apps/api
-uv venv
-uv pip install -e ".[dev]"
-cp ../../infra/.env.example .env
-uvicorn app.main:app --reload --port 8000
+uv sync --extra dev
+uv run alembic upgrade head          # create or update the tables
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
 The API serves on [http://localhost:8000](http://localhost:8000) with interactive docs at [http://localhost:8000/docs](http://localhost:8000/docs).
@@ -56,14 +71,14 @@ To process jobs, start the worker loop in a separate terminal:
 
 ```bash
 cd apps/api
-python -m app.workers
+uv run python -m app.workers
 ```
 
 Or process a batch of pending jobs and exit:
 
 ```bash
 cd apps/api
-python -m app.workers --batch --batch-size 20
+uv run python -m app.workers --batch --batch-size 20
 ```
 
 ---
@@ -74,7 +89,7 @@ All configuration is managed through environment variables. Copy `infra/.env.exa
 
 | Variable | Default | Description |
 |---|---|---|
-| `DATABASE_URL` | `postgresql+psycopg://algocell:algocell@localhost:5432/algocell` | PostgreSQL connection string |
+| `DATABASE_URL` | `sqlite:///./data/app.db` | SQLAlchemy URL: a SQLite file (relative to the working directory), or `postgresql+psycopg://user:password@host:5432/db` |
 | `APP_NAME` | `AlgoCell API` | Application name |
 | `DEBUG` | `false` | Enable debug mode |
 | `ARTIFACT_STORAGE_ROOT` | `storage_data` | Local directory for artifact files |
@@ -149,7 +164,7 @@ The schema file is mounted into `/docker-entrypoint-initdb.d/` so PostgreSQL exe
 
 - Run with Gunicorn + Uvicorn workers: `gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker`
 - Set `DEBUG=false`
-- Use a managed PostgreSQL instance (e.g., AWS RDS, Cloud SQL)
+- SQLite suits one machine with one API process and one worker; for several API processes or hosts, use PostgreSQL (e.g. a managed instance such as AWS RDS or Cloud SQL)
 - Configure `CORS_ORIGINS` to match your frontend domain
 - Mount a persistent volume for `ARTIFACT_STORAGE_ROOT`, or switch to S3/MinIO
 
