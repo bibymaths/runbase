@@ -162,7 +162,7 @@ Tools are registered via the API or programmatically. Each tool has a manifest t
 | Built-in | `${workdir}` | Absolute path to the job working directory |
 | Job inputs | `${sequence_a}`, `${my_param}` | Each key from `input_json` submitted with the job |
 
-Any unresolved `${…}` placeholder after substitution raises a `CommandRenderError` and the job fails before execution. Design templates so that every placeholder has a matching key in `input_schema_json`.
+The template is split into words with `shlex` first, and only then filled in, so each input's value stays inside its word: a value with spaces, quotes, `--options` or `$(...)` is passed as one argument and cannot add others. There is no shell. A placeholder in the template with no value raises a `CommandRenderError` and the job fails before execution. Design templates so that every placeholder has a matching key in `input_schema_json`.
 
 **`input_schema_json`** — JSON Schema that validates job inputs before execution.
 
