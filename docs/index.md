@@ -65,7 +65,7 @@ infra/
   docker-compose.yml    PostgreSQL via Docker (optional)
   .env.example          Environment template
 
-docs/                   This documentation (MkDocs Material)
+docs/                   This documentation (Zensical)
 ```
 
 ---
@@ -93,9 +93,10 @@ docs/                   This documentation (MkDocs Material)
 
 | Section | What it covers |
 |---|---|
+| [Start a new project](new-project.md) | From the template to a running job, with Docker or without |
 | [Architecture](architecture.md) | System overview, component diagram, request flow |
 | [Data Model](data-model.md) | PostgreSQL schema, table relationships, indexes |
-| [API Contract](api-contract.md) | REST endpoints, request/response examples |
+| [API reference](api-reference.md) | REST endpoints, request/response examples |
 | [Execution Backend](execution-backend.md) | Runners, schedulers, workers, process isolation |
 | [Tool Integration](tool-integration.md) | Registering tools, runner selection matrix, tool.json format |
 | [Frontend](frontend.md) | Next.js pages, components, data fetching |

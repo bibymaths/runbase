@@ -86,7 +86,7 @@ jobs:
       - run: npm run build
 
   docs:
-    name: Docs – mkdocs --strict
+    name: Docs – zensical --strict
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -96,7 +96,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-docs.txt
       - run: pip install -r requirements-docs.txt
-      - run: mkdocs build --strict
+      - run: zensical build --strict
 
   shellcheck:
     name: Shell scripts – shellcheck

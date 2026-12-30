@@ -36,7 +36,7 @@ infra/
   docker-compose.yml   PostgreSQL via Docker (optional)
   .env.example         Environment template
 
-docs/                  MkDocs Material documentation
+docs/                  Documentation (Zensical)
 ```
 
 ## Quick start
@@ -104,20 +104,22 @@ python -m app.workers
 
 ## Documentation
 
-Full documentation is built with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/).
+The documentation site is built with [Zensical](https://zensical.org/) from
+`docs/` (configuration: `zensical.toml`):
 
 ```bash
-pip install mkdocs-material
-mkdocs serve -a 127.0.0.1:8001
+pip install -r requirements-docs.txt
+zensical serve -a 127.0.0.1:8001
 ```
 
-Then open <http://localhost:8001> to browse the docs. The docs server uses port 8001 to avoid conflicting with the API on port 8000.
+Then open <http://localhost:8001>. Port 8001 keeps it clear of the API on 8000.
 
 | Section | What it covers |
 |---|---|
 | [Architecture](docs/architecture.md) | System overview, component layers, request flow |
 | [Data Model](docs/data-model.md) | PostgreSQL schema, table relationships, indexes |
-| [API Contract](docs/api-contract.md) | REST endpoints, request/response examples |
+| [Start a new project](docs/new-project.md) | from the template to a running job |
+| [API reference](docs/api-reference.md) | REST endpoints, request/response examples |
 | [Execution Backend](docs/execution-backend.md) | Runners, schedulers, workers, process isolation |
 | [Tool Integration](docs/tool-integration.md) | Registering tools, runner types, extending the platform |
 | [Frontend](docs/frontend.md) | Next.js pages, components, data fetching |

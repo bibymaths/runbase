@@ -1,4 +1,4 @@
-# API Contract
+# API reference
 
 The Runbase API is a REST service built with FastAPI. All endpoints return JSON. The OpenAPI spec is available at `/docs` (Swagger UI) and `/redoc` (ReDoc) when the server is running.
 

@@ -55,7 +55,7 @@ npm run build        # production build
 | API – ruff | `ruff check` and `ruff format --check` |
 | API – py3.12/3.14 on sqlite/postgres | the test suite, four combinations; PostgreSQL 16 as a service container |
 | Web | `npm ci`, lint, type check, build (Node.js 22) |
-| Docs | `mkdocs build --strict` |
+| Docs | `zensical build --strict` |
 | Shell scripts | `shellcheck` on the example tools' install scripts |
 
 ---

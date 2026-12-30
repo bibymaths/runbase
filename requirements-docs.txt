@@ -1,4 +1,4 @@
-# Tools to build the documentation site (mkdocs build --strict).
-# Configuration: mkdocs.yml.
-mkdocs==1.6.1
-mkdocs-material==9.8.3
+# Tools to build the documentation site with Zensical (zensical build --strict).
+# Configuration: zensical.toml.
+zensical==0.1.8
+pymdown-extensions==14.1
