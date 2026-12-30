@@ -36,15 +36,23 @@ Each directory contains:
   "default_command_template": "python -m my_tool --input ${input_file} --output ${workdir}/result.txt",
   "input_schema_json": { ... },
   "output_schema_json": { ... },
-  "artifact_rules_json": ["*.txt", "*.json"],
+  "artifact_rules_json": { "patterns": ["*.txt", "*.json"] },
   "resource_defaults_json": { "timeout_seconds": 300, "memory_mb": 512 }
 }
 ```
 
+Commands run without a shell: no `>`, `|` or `&&`. A tool writes its outputs
+as files in `${workdir}`, or prints them (stdout is kept as the job's logs).
+`apps/api/tests/test_examples.py` checks every example here.
+
 ### 2. Register via the API
+
+Registering a tool needs an admin's login (`$TOKEN`, see
+[Start a new project](../../docs/new-project.md)):
 
 ```bash
 curl -X POST http://localhost:8000/tools \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d @tool.json
 ```

@@ -7,20 +7,26 @@
   "package_name": "cowsay",
   "entrypoint": "python -m cowsay",
   "version": "6.1",
-  "default_command_template": "python -m cowsay -t \"${message}\" > ${workdir}/output.txt",
-  "input_schema": {
+  "default_command_template": "python -m cowsay -t \"${message}\"",
+  "input_schema_json": {
     "type": "object",
     "properties": {
-      "message": { "type": "string", "description": "Message for the cow to say" }
+      "message": {
+        "type": "string",
+        "description": "Message for the cow to say"
+      }
     },
-    "required": ["message"]
+    "required": [
+      "message"
+    ]
   },
-  "output_schema": {
-    "files": ["output.txt"],
-    "primary": "output.txt"
+  "output_schema_json": {
+    "stdout": "the result, in the job's logs"
   },
-  "artifact_rules": ["*.txt"],
-  "resource_defaults": {
+  "artifact_rules_json": {
+    "patterns": []
+  },
+  "resource_defaults_json": {
     "timeout_seconds": 60,
     "memory_mb": 256
   }

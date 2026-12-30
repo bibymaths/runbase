@@ -7,20 +7,26 @@
   "source_reference": "./tools/examples/cpp-submodule",
   "executable_path": "./tools/examples/cpp-submodule/build/wordcount",
   "version": "1.0.0",
-  "default_command_template": "${executable} ${input_file} > ${workdir}/output.txt",
-  "input_schema": {
+  "default_command_template": "${executable} ${input_file}",
+  "input_schema_json": {
     "type": "object",
     "properties": {
-      "input_file": { "type": "string", "description": "Path to input file" }
+      "input_file": {
+        "type": "string",
+        "description": "Path to input file"
+      }
     },
-    "required": ["input_file"]
+    "required": [
+      "input_file"
+    ]
   },
-  "output_schema": {
-    "files": ["output.txt"],
-    "primary": "output.txt"
+  "output_schema_json": {
+    "stdout": "the result, in the job's logs"
   },
-  "artifact_rules": ["*.txt"],
-  "resource_defaults": {
+  "artifact_rules_json": {
+    "patterns": []
+  },
+  "resource_defaults_json": {
     "timeout_seconds": 120,
     "memory_mb": 256
   }
