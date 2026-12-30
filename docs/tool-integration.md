@@ -18,6 +18,7 @@ Runbase runs tools in any language. `runtime_type` is a label for the tool's lan
 | `java`, `kotlin`, ... | `jar` | `JarRunner` | A jar, or a Maven or Gradle project built into one, run with `java` |
 | `r` | `r-script` | `RScriptRunner` | An R script with the packages an `renv.lock` pins |
 | `julia` | `julia-project` | `JuliaRunner` | A Julia script in a project its `Manifest.toml` pins |
+| any | `container` | `ContainerRunner` | A tool in an Apptainer, Podman or Docker image |
 
 The worker picks the runner from this table for each job; see
 [Execution backend](execution-backend.md#runner-registry).
@@ -108,6 +109,36 @@ depots but not the user's `~/.julia`, so a job sees only what the manifest
 pins. The instantiate sees `JULIA_PKG_SERVER` (for a mirror) besides the
 usual variables. Each job records the manifest's SHA-256 and the Julia
 version. See `tools/examples/julia-project/`.
+
+## Container images (`container`)
+
+`source_reference` is the image: a reference for Docker or Podman, best
+pinned by digest (`docker.io/library/alpine@sha256:...`), or for Apptainer a
+`.sif` file (absolute, or relative to the repository) or a URI it pulls
+itself (`docker://...`). The engine is the tool's
+`resource_defaults_json.container_engine`, else `CONTAINER_ENGINE`: `auto`
+takes the first installed of `apptainer`, `podman` and `docker`. Apptainer
+comes first because it needs no root and runs inside SLURM jobs.
+
+| | Docker | Podman | Apptainer |
+|---|---|---|---|
+| Job folder | `-v <workdir>:/work:Z`, `-w /work` | the same | `--bind <workdir>:/work`, `--pwd /work` |
+| User | `--user <uid>:<gid>` | `--userns=keep-id` (rootless) | the worker's user |
+| Network | `--network none` | `--network none` | `--net --network none` (Apptainer 1.1 or later) |
+| Memory | `--memory <memory_mb or JOB_MEMORY_LIMIT_MB>m` | the same | the job's address space limit |
+| Isolation | a container of its own | the same | `--containall` |
+
+`resource_defaults_json.network: true` gives the container a network.
+`CONTAINER_OPTIONS` adds options to every run (`--cpus 2`, or `--nv` for
+GPUs with Apptainer). The command template is the command inside the
+container, with `${workdir}` meaning `/work`; without one, the image's
+entrypoint runs with the inputs as options. Docker and Podman pull a missing
+image before the job (`BUILD_TIMEOUT_SECONDS`); a failed pull fails the job
+with its error. A job that times out has its container killed by name
+(`job-<job id>`), since killing the `docker` or `podman` command leaves it
+running. Each job records the engine's version and the image's digest (a
+`.sif` file's SHA-256), which its RO-Crate names. See
+`tools/examples/container/`.
 
 ## Scripts in a pixi or uv environment (`env-script`)
 

@@ -372,3 +372,28 @@ def test_the_runners_variables_are_exported_and_its_environment_recorded(
     assert script.index("export R_LIBS=") < script.index(str(project / "run.R"))
     env = db.query(JobEvent).filter_by(job_id=job.id, event_type="env.resolved").one()
     assert env.payload_json["manager"] == "renv"
+
+
+def test_an_apptainer_image_runs_in_the_batch_job(slurm, adapter, db, tmp_path, monkeypatch):
+    slurm.mode("pending")
+    sif = tmp_path / "tool.sif"
+    sif.write_bytes(b"SIF")
+    bin_dir = tmp_path / "abin"
+    bin_dir.mkdir()
+    (bin_dir / "apptainer").write_text("#!/bin/sh\necho 'apptainer version 1.4.0'\n")
+    (bin_dir / "apptainer").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{__import__('os').environ['PATH']}")
+    monkeypatch.setattr(settings, "container_engine", "apptainer")
+    job = _tool_job(db, runtime_type="container", install_mode="container",
+                    source_reference=str(sif),
+                    default_command_template="/opt/tool --values ${values}")  # fmt: skip
+    adapter.poll()
+    job = _reload(db, job)
+    assert job.status == "queued", job.failure_reason
+    script = (Path(job.working_directory) / ".slurm" / "job.sbatch").read_text()
+    command = script.strip().splitlines()[-1]
+    assert command.startswith(f"{bin_dir / 'apptainer'} exec --containall")
+    assert f"--bind {job.working_directory}:/work" in command
+    assert command.endswith(f"{sif} /opt/tool --values 1,2")
+    env = db.query(JobEvent).filter_by(job_id=job.id, event_type="env.resolved").one()
+    assert env.payload_json["image_digest"].startswith("sha256:")

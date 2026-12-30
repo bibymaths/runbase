@@ -82,6 +82,10 @@ class BaseRunner(ABC):
         and the result's summary); None when there is nothing to record."""
         return None
 
+    def on_timeout(self, tool: Tool, workdir: Path) -> None:
+        """Called after a timed-out command was killed, for what it leaves
+        running (a Docker container); nothing by default."""
+
     def job_env(self, tool: Tool) -> dict[str, str]:
         """Variables the runner adds to the job's sanitised environment (an R
         library, a Julia project); none by default."""
@@ -305,6 +309,7 @@ class BaseRunner(ABC):
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
+                self.on_timeout(tool, workdir)
                 # Pipes are now closed; join threads so all chunks are captured.
                 for t in threads:
                     t.join()

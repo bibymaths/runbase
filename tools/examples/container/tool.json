@@ -1,0 +1,37 @@
+{
+  "slug": "example-container",
+  "name": "Example container tool",
+  "description": "Count the lines, words and characters of a text inside an Alpine image",
+  "runtime_type": "shell",
+  "install_mode": "container",
+  "source_reference": "docker.io/library/alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
+  "version": "0.1.0",
+  "default_command_template": "sh -c 'printf %s \"$1\" | wc > counts.txt' count ${text}",
+  "input_schema_json": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "description": "The text to count"
+      }
+    },
+    "required": [
+      "text"
+    ]
+  },
+  "output_schema_json": {
+    "files": [
+      "counts.txt"
+    ],
+    "primary": "counts.txt"
+  },
+  "artifact_rules_json": {
+    "patterns": [
+      "counts.txt"
+    ]
+  },
+  "resource_defaults_json": {
+    "timeout_seconds": 120,
+    "memory_mb": 256
+  }
+}

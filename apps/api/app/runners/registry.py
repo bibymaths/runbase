@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from app.runners.base import BaseRunner
 from app.runners.cargo import CargoRunner
+from app.runners.container import ContainerRunner
 from app.runners.cpp_binary import CppBinaryRunner
 from app.runners.cpp_submodule import CppSubmoduleRunner
 from app.runners.env_script import EnvScriptRunner
@@ -75,6 +76,7 @@ _ANY_LANGUAGE: dict[str, type[BaseRunner]] = {
     "jar": JarRunner,
     "r-script": RScriptRunner,
     "julia-project": JuliaRunner,
+    "container": ContainerRunner,
     # pixi environments hold R and Julia as well as Python (interpreter).
     "env-script": EnvScriptRunner,
 }

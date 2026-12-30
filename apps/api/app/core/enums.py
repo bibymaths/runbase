@@ -37,6 +37,8 @@ class InstallMode(StrEnum):
     r_script = "r-script"
     # A Julia script in a project its Manifest.toml pins (JuliaRunner).
     julia_project = "julia-project"
+    # A tool in an Apptainer, Docker or Podman image (ContainerRunner).
+    container = "container"
 
 
 class EventLevel(StrEnum):

@@ -143,6 +143,14 @@ class Settings(BaseSettings):
     # machine's memory: jar tools pass -Xmx1g unless told otherwise).
     job_memory_limit_mb: int = Field(4096, ge=0)
 
+    # The engine for container tools: auto takes the first installed of
+    # apptainer, podman and docker; a tool's resource_defaults_json
+    # container_engine overrides it.
+    container_engine: Literal["auto", "apptainer", "podman", "docker"] = "auto"
+    # Options added to every container run, e.g. "--cpus 2" or, for
+    # Apptainer, "--nv" for GPUs.
+    container_options: str = ""
+
     # The licence of jobs' RO-Crates (GET /jobs/{id}/ro-crate), as a URL, e.g.
     # https://creativecommons.org/licenses/by/4.0/. Empty: the crate says that
     # no licence was set.
