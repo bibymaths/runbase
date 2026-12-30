@@ -10,25 +10,53 @@ AlgoCell uses pytest for backend tests with an in-memory SQLite database for fas
 
 ```bash
 cd apps/api
-PYTHONPATH=. python -m pytest tests/ -v
+uv sync --extra dev
+uv run pytest -q
 ```
 
-The test suite currently includes 100 tests covering:
+No environment variables, no server and no Docker: the suite runs on
+in-memory SQLite, with foreign keys on as in the app. It covers the API
+routes, services, runners, schedulers, repositories, the migrations (they
+must match the models) and a worker that runs a real job on a SQLite file.
 
-- API route handlers
-- Service layer logic
-- Runner implementations
-- Repository queries
-- Enum validation
-- Error model behavior
+To run the same suite on PostgreSQL, as CI does, point it at two empty
+databases:
+
+```bash
+uv sync --extra dev --extra postgres
+TEST_DATABASE_URL=postgresql+psycopg://user:pw@localhost:5432/apptest \
+MIGRATION_TEST_DATABASE_URL=postgresql+psycopg://user:pw@localhost:5432/migtest \
+uv run pytest -q
+```
+
+Lint and formatting:
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+```
 
 ### Frontend
 
 ```bash
 cd apps/web
-npm run typecheck    # TypeScript type checking
+npm ci
 npm run lint         # ESLint
+npm run typecheck    # TypeScript type checking
+npm run build        # production build
 ```
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+| Job | What it runs |
+|---|---|
+| API – ruff | `ruff check` and `ruff format --check` |
+| API – py3.12/3.14 on sqlite/postgres | the test suite, four combinations; PostgreSQL 16 as a service container |
+| Web | `npm ci`, lint, type check, build (Node.js 22) |
+| Docs | `mkdocs build --strict` |
+| Shell scripts | `shellcheck` on the example tools' install scripts |
 
 ---
 
@@ -36,16 +64,12 @@ npm run lint         # ESLint
 
 ### Database fixtures (`tests/conftest.py`)
 
-Tests use SQLite in-memory with a static connection pool, avoiding the need for a running PostgreSQL instance.
+Tests use SQLite in memory with a static connection pool, avoiding the need for a running PostgreSQL instance, and the app's own engine set-up (`create_engine_for`), so foreign keys are enforced. `TEST_DATABASE_URL` replaces it with another database.
 
 ```python
-from sqlalchemy import create_engine, StaticPool
+from app.db.session import create_engine_for
 
-engine = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+engine = create_engine_for("sqlite://", poolclass=StaticPool)
 ```
 
 Key fixtures:
