@@ -63,6 +63,9 @@ def test_doc_links_point_at_pages_that_exist():
             assert (page.parent / target).resolve().is_file(), (page.name, target)
 
 
+TEMPLATE_ONLY = {"scripts/init_project.py", "template.toml", "scripts/tests/"}
+
+
 def test_conventions_page_names_paths_that_exist():
     """docs/conventions.md (#44): every row done, every path it names real."""
     page = (DOCS / "conventions.md").read_text()
@@ -73,5 +76,7 @@ def test_conventions_page_names_paths_that_exist():
     for row in body:
         here = row.split("|")[3]  # the "Here" column: paths in this repository
         for path in re.findall(r"`([\w./-]+)`", here):
+            if path in TEMPLATE_ONLY and not (REPO / "template.toml").exists():
+                continue  # removed by the init script in a generated project
             if "/" in path or "." in path:
                 assert (REPO / path.rstrip("/")).exists(), path

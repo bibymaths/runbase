@@ -31,8 +31,8 @@ def test_main_ruleset_requires_every_ci_job_but_the_template_one():
     (checks,) = [r for r in ruleset["rules"] if r["type"] == "required_status_checks"]
     required = {c["context"] for c in checks["parameters"]["required_status_checks"]}
     ci = _ci_check_names()
+    # The template-only job ("Template – ..."), gone in a generated project.
     template_only = {n for n in ci if n.startswith("Template")}
-    assert template_only, "the template job is named 'Template – ...'"
     assert required == ci - template_only
 
 
