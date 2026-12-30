@@ -1,8 +1,8 @@
-site_name: AlgoCell Documentation
+site_name: Runbase Documentation
 site_description: Modular computation-job platform for scientific algorithms
 
-repo_name: bibymaths/platform-template
-repo_url: https://github.com/bibymaths/platform-template
+repo_name: bibymaths/runbase
+repo_url: https://github.com/bibymaths/runbase
 
 theme:
   name: material

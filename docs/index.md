@@ -1,12 +1,12 @@
-# AlgoCell
+# Runbase
 
 **A modular computation-job platform for scientific algorithms.**
 
-AlgoCell lets you register external tools (Python scripts, PyPI packages, C++ binaries), submit jobs against them through a REST API, and track execution — logs, events, artifacts — from a clean web interface.
+Runbase lets you register external tools (Python scripts, PyPI packages, C++ binaries), submit jobs against them through a REST API, and track execution — logs, events, artifacts — from a clean web interface.
 
 ---
 
-## What AlgoCell provides
+## What Runbase provides
 
 | Capability | Summary |
 |---|---|

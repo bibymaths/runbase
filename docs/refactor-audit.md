@@ -1,8 +1,8 @@
-# AlgoCell Refactor Audit — Deletion-First Cleanup Pass
+# Runbase Refactor Audit — Deletion-First Cleanup Pass
 
 **Date:** 2026-03-26
 
-This document records the results of auditing the repository against the AlgoCell
+This document records the results of auditing the repository against the Runbase
 computation-job platform brief and cleaning up residual references to the old
 bioinformatics / scientific-data-platform scope.
 
@@ -14,12 +14,12 @@ bioinformatics / scientific-data-platform scope.
 
 | File | Change |
 |---|---|
-| `README.md` | Rewritten to a minimal AlgoCell overview with core-concept table; removed generic "scientific computation" framing |
-| `apps/web/README.md` | Renamed from "BioPlat Web" → "AlgoCell Web"; removed stale page routes (`/studies`, `/proteins`, `/proteins/[id]`, `/explore`); updated page table to match actual frontend routes |
-| `packages/ui/README.md` | Renamed package from `@bioplat/ui` → `@algocell/ui` |
+| `README.md` | Rewritten to a minimal Runbase overview with core-concept table; removed generic "scientific computation" framing |
+| `apps/web/README.md` | Renamed from "BioPlat Web" → "Runbase Web"; removed stale page routes (`/studies`, `/proteins`, `/proteins/[id]`, `/explore`); updated page table to match actual frontend routes |
+| `packages/ui/README.md` | Renamed package from `@bioplat/ui` → `@runbase/ui` |
 | `packages/ui/components/card.tsx` | Replaced JSDoc usage example referencing "Protein Detail / EGFR · Homo sapiens" with a job-oriented example |
-| `packages/ui/index.ts` | Renamed package from `@bioplat/ui` → `@algocell/ui` in module docstring |
-| `packages/ui/theme.ts` | Renamed from "BioPlat visual system" → "AlgoCell visual system" in docstring |
+| `packages/ui/index.ts` | Renamed package from `@bioplat/ui` → `@runbase/ui` in module docstring |
+| `packages/ui/theme.ts` | Renamed from "BioPlat visual system" → "Runbase visual system" in docstring |
 
 ### Old scientific scope — already removed in prior refactors
 
@@ -44,7 +44,7 @@ before this audit. They are listed here for completeness:
 
 ## What was preserved
 
-All of the following are part of the AlgoCell computation-job platform and remain unchanged:
+All of the following are part of the Runbase computation-job platform and remain unchanged:
 
 ### Backend (apps/api)
 
@@ -73,7 +73,7 @@ All of the following are part of the AlgoCell computation-job platform and remai
 
 - `infra/docker-compose.yml` — PostgreSQL via Docker
 - `infra/.env.example` — environment template
-- `packages/db/schema.sql` — AlgoCell-only schema (users, tools, tool_versions, jobs, job_inputs, job_events, job_logs, job_results, artifacts, app_settings, user_preferences)
+- `packages/db/schema.sql` — Runbase-only schema (users, tools, tool_versions, jobs, job_inputs, job_events, job_logs, job_results, artifacts, app_settings, user_preferences)
 - `packages/db/migrations-notes.md`
 
 ### Tool examples
@@ -89,7 +89,7 @@ All of the following are part of the AlgoCell computation-job platform and remai
 
 | Area | Item | Notes |
 |---|---|---|
-| Copilot instructions | `.github/copilot-instructions.md` | Still contains the old bioinformatics platform template instructions (PTM, RNA-seq, studies, proteins, modalities, exoskeleton model, etc.). Should be rewritten to match the AlgoCell computation-job scope. Not modified in this pass; Copilot instruction files will be updated in a dedicated policy/instructions refactor. |
+| Copilot instructions | `.github/copilot-instructions.md` | Still contains the old bioinformatics platform template instructions (PTM, RNA-seq, studies, proteins, modalities, exoskeleton model, etc.). Should be rewritten to match the Runbase computation-job scope. Not modified in this pass; Copilot instruction files will be updated in a dedicated policy/instructions refactor. |
 | Auth | `apps/api/app/api/routes/auth.py` and `apps/api/app/auth/__init__.py` | Stub-only; no real JWT or session auth is implemented yet |
 | Seed data | `apps/api/app/seed/__init__.py` | Empty module; no demo tools or jobs are seeded |
 | Frontend login | `apps/web/app/login/page.tsx` | Stub form with no backend integration |

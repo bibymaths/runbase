@@ -1,6 +1,6 @@
 # Example Python Submodule Tool
 
-Demonstrates how to integrate a **locally vendored Python package** with AlgoCell.
+Demonstrates how to integrate a **locally vendored Python package** with Runbase.
 
 ## Layout
 
@@ -17,7 +17,7 @@ python-submodule/
 
 ## Registration
 
-1. Copy or symlink this directory under `tools/` in the AlgoCell platform root.
+1. Copy or symlink this directory under `tools/` in the Runbase platform root.
 2. Register the tool via the admin API or by loading `tool.json`:
 
 ```bash

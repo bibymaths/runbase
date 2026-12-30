@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { ParticlesConditional } from "@/components/ui/particles-conditional";
 
 export const metadata: Metadata = {
-  title: "AlgoCell — Computation Platform",
+  title: "Runbase — Computation Platform",
   description: "Submit, monitor, and retrieve computation job results.",
 };
 
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <header className="sticky top-0 z-30 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/95 backdrop-blur-sm">
             <div className="mx-auto max-w-7xl px-8 h-14 flex items-center gap-10">
               <Link href="/" className="text-sm font-bold tracking-tight text-accent-500 shrink-0">
-                AlgoCell
+                Runbase
               </Link>
               <nav className="flex items-center gap-1 flex-1">
                 {NAV_LINKS.map(({ href, label }) => (

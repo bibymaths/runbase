@@ -1,5 +1,5 @@
 /**
- * wordcount — simple text-analysis tool for AlgoCell.
+ * wordcount — simple text-analysis tool for Runbase.
  *
  * Reads a file and outputs line count, word count, and character count
  * as structured key-value text.

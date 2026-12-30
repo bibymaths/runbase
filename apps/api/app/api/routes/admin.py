@@ -22,7 +22,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 )
 def admin_health() -> dict:
     """Return a simple liveness indicator for the API service."""
-    return {"status": "ok", "service": "algocell-api"}
+    return {"status": "ok", "service": "runbase-api"}
 
 
 @router.get(

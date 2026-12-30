@@ -1,4 +1,4 @@
-"""Run AlgoCell worker: python -m app.workers"""
+"""Run Runbase worker: python -m app.workers"""
 
 import argparse
 import logging
@@ -13,7 +13,7 @@ logging.basicConfig(
 from app.workers import run_batch, run_worker  # noqa: E402
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="AlgoCell worker")
+    parser = argparse.ArgumentParser(description="Runbase worker")
     parser.add_argument("--batch", action="store_true", help="Run in batch mode")
     parser.add_argument("--batch-size", type=int, default=None, help="Batch size")
     parser.add_argument("--workers", type=int, default=4, help="Max concurrent workers")

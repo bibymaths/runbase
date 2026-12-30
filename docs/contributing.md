@@ -1,6 +1,6 @@
 # Contributing
 
-Guidelines for contributing to AlgoCell.
+Guidelines for contributing to Runbase.
 
 ---
 

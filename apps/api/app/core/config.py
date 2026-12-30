@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Application
-    app_name: str = "AlgoCell API"
+    app_name: str = "Runbase API"
     debug: bool = False
 
     # Database (SQLAlchemy URL).

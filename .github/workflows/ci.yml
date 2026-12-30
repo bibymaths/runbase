@@ -104,3 +104,44 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: shellcheck --severity=warning tools/examples/*/install.sh
+
+  # >>> template-only
+  template:
+    name: Template – init script and a generated project
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.14.0"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: No stale names outside the template variables
+        run: "! git grep -n -i algo[c]ell"
+      - name: Init script lint and tests
+        run: |
+          uvx ruff@0.17.8 check scripts && uvx ruff@0.17.8 format --check scripts
+          uvx --from pytest==8.4.2 pytest -q scripts/tests
+      - name: Generate a project with another name
+        run: |
+          git config user.name ci && git config user.email ci@example.invalid
+          python scripts/init_project.py --name "Acme Jobs" --slug acme-jobs \
+            --author "Ada Lovelace" --email ada@acme.example --repository acme/acme-jobs
+      - name: Nothing of the template's names is left
+        # Links to the sibling template (bibymaths/studybase) are expected.
+        run: |
+          ! git grep -n -E "Runbase|runbase|Abhinav|bibymaths" -- . \
+            | grep -v "bibymaths/studybase"
+      - name: The generated project's API tests pass
+        working-directory: apps/api
+        run: uv sync --frozen --extra dev --python 3.12 && uv run pytest -q
+      - name: The generated project's web app builds
+        working-directory: apps/web
+        run: npm ci && npm run build
+  # <<< template-only

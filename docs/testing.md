@@ -1,6 +1,6 @@
 # Testing
 
-AlgoCell uses pytest for backend tests with an in-memory SQLite database for fast, isolated test execution.
+Runbase uses pytest for backend tests with an in-memory SQLite database for fast, isolated test execution.
 
 ---
 
@@ -198,7 +198,7 @@ pytest-cov is included in dev dependencies.
 2. **Use fixtures** — `db` for database session, `client` for HTTP testing.
 3. **Create test data** using factory functions or inline model creation.
 4. **Assert on behavior**, not implementation details.
-5. **Test error paths** — verify that invalid operations raise the correct `AlgoCellError` subclass.
+5. **Test error paths** — verify that invalid operations raise the correct `AppError` subclass.
 
 ### Test file convention
 

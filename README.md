@@ -1,6 +1,6 @@
-# AlgoCell — Computation-Job Platform
+# Runbase — Computation-Job Platform
 
-A modular platform for submitting, tracking, and managing computation jobs backed by pluggable algorithm tools. AlgoCell provides a tool registry, job execution engine with pluggable runners and schedulers, artifact management, and a minimal web interface.
+A modular platform for submitting, tracking, and managing computation jobs backed by pluggable algorithm tools. Runbase provides a tool registry, job execution engine with pluggable runners and schedulers, artifact management, and a minimal web interface.
 
 ## Repository structure
 

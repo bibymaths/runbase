@@ -1,6 +1,6 @@
-# AlgoCell API
+# Runbase API
 
-FastAPI backend for the AlgoCell computation-job platform.
+FastAPI backend for the Runbase computation-job platform.
 
 ## Quick start
 

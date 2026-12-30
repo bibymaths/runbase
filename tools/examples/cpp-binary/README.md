@@ -1,6 +1,6 @@
 # Example C++ Binary Tool
 
-Demonstrates how to integrate a **prebuilt system binary** with AlgoCell.
+Demonstrates how to integrate a **prebuilt system binary** with Runbase.
 
 ## Layout
 

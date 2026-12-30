@@ -1,6 +1,6 @@
 # Architecture
 
-AlgoCell follows a layered architecture with clear separation between the API surface, business logic, execution engine, and storage.
+Runbase follows a layered architecture with clear separation between the API surface, business logic, execution engine, and storage.
 
 ---
 
@@ -120,7 +120,7 @@ sequenceDiagram
 
 ## Error model
 
-All domain errors inherit from `AlgoCellError` and carry both a machine-readable `code` and a human-readable `detail` field.
+All domain errors inherit from `AppError` and carry both a machine-readable `code` and a human-readable `detail` field.
 
 | Exception | HTTP status | Code |
 |---|---|---|

@@ -14,7 +14,7 @@ def seed_dev_user(db: Session) -> None:
         db.add(
             User(
                 id=STUB_USER_ID,
-                email="dev@algocell.io",
+                email="dev@example.org",
                 hashed_password="stub-not-a-real-hash",  # ← add this
                 display_name="Dev User",
                 role="admin",

@@ -1,0 +1,20 @@
+# Template variables: the values scripts/init_project.py replaces.
+[project]
+name = "Runbase"
+slug = "runbase"
+python_package = "runbase-api"
+npm_scope = "@runbase"
+database_name = "runbase_db"
+author = "Abhinav Mishra"
+licence_holder = "Abhinav Mishra"
+repository = "bibymaths/runbase"
+docs_url = "https://bibymaths.github.io/runbase/"
+contact_email = ""
+accent_color = "turquoise"
+
+[template]
+# Removed after initialisation (unless --keep-template).
+remove = [
+    "scripts/init_project.py",
+    "scripts/tests/test_init_project.py",
+]

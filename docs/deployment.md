@@ -1,6 +1,6 @@
 # Deployment
 
-AlgoCell runs on a single machine with no Docker and no root: the default
+Runbase runs on a single machine with no Docker and no root: the default
 database is a SQLite file, so Python, [uv](https://docs.astral.sh/uv/) and
 Node.js are all it needs. PostgreSQL is fully supported through
 `DATABASE_URL`, and Docker is optional.
@@ -29,7 +29,7 @@ server:
 ```bash
 cd apps/api
 uv sync --extra dev --extra postgres
-export DATABASE_URL=postgresql+psycopg://algocell:algocell@localhost:5432/algocell
+export DATABASE_URL=postgresql+psycopg://runbase_db:runbase_db@localhost:5432/runbase_db
 ```
 
 With Docker, `infra/docker-compose.yml` starts a PostgreSQL 16 server with
@@ -90,7 +90,7 @@ All configuration is managed through environment variables. Copy `infra/.env.exa
 | Variable | Default | Description |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///./data/app.db` | SQLAlchemy URL: a SQLite file (relative to the working directory), or `postgresql+psycopg://user:password@host:5432/db` |
-| `APP_NAME` | `AlgoCell API` | Application name |
+| `APP_NAME` | `Runbase API` | Application name |
 | `AUTO_MIGRATE` | `true` | Apply the Alembic migrations when the API starts |
 | `DEBUG` | `false` | Enable debug mode |
 | `ARTIFACT_STORAGE_ROOT` | `storage_data` | Local directory for artifact files |
@@ -146,9 +146,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: algocell
-      POSTGRES_PASSWORD: algocell
-      POSTGRES_DB: algocell
+      POSTGRES_USER: runbase_db
+      POSTGRES_PASSWORD: runbase_db
+      POSTGRES_DB: runbase_db
     ports:
       - "5432:5432"
     volumes:

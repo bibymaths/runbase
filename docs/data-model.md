@@ -1,6 +1,6 @@
 # Data Model
 
-AlgoCell uses PostgreSQL 16 with 11 tables organized around two core domains: **tool management** and **job execution**.
+Runbase uses PostgreSQL 16 with 11 tables organized around two core domains: **tool management** and **job execution**.
 
 ---
 

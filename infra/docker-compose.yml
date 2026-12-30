@@ -3,15 +3,15 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: algocell
-      POSTGRES_PASSWORD: algocell
-      POSTGRES_DB: algocell
+      POSTGRES_USER: runbase_db
+      POSTGRES_PASSWORD: runbase_db
+      POSTGRES_DB: runbase_db
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U algocell -d algocell"]
+      test: ["CMD-SHELL", "pg_isready -U runbase_db -d runbase_db"]
       interval: 5s
       timeout: 5s
       retries: 5

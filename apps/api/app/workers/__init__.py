@@ -1,4 +1,4 @@
-"""AlgoCell worker entry point.
+"""Runbase worker entry point.
 
 Creates a local scheduler and runs a continuous poll loop.
 Can be invoked as::
@@ -56,7 +56,7 @@ def run_worker(
     scheduler = LocalScheduler(db_url=db_url, max_workers=max_workers)
 
     logger.info(
-        "AlgoCell worker started (poll_interval=%.1fs, max_workers=%d).",
+        "Runbase worker started (poll_interval=%.1fs, max_workers=%d).",
         poll_interval,
         max_workers,
     )

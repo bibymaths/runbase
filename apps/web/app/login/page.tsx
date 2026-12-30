@@ -36,7 +36,7 @@ export default function LoginPage() {
           <p className="text-xs font-medium uppercase tracking-widest text-accent-500">
             Computation Platform
           </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight">AlgoCell</h1>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight">Runbase</h1>
           <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">
             Sign in to your account
           </p>

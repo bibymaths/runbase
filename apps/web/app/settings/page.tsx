@@ -57,7 +57,7 @@ export default function SettingsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
-          Customize your AlgoCell experience.
+          Customize your Runbase experience.
         </p>
       </div>
 
@@ -139,7 +139,7 @@ export default function SettingsPage() {
       {/* Platform info */}
       <section className="space-y-2 text-xs text-[hsl(var(--muted-foreground))]">
         <p>
-          <span className="font-medium text-[hsl(var(--foreground))]">AlgoCell</span>{" "}
+          <span className="font-medium text-[hsl(var(--foreground))]">Runbase</span>{" "}
           — Computation Job Platform
         </p>
         <p>Next.js 15 · React 19 · TanStack Query</p>

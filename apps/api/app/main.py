@@ -1,4 +1,4 @@
-"""AlgoCell API — FastAPI application factory."""
+"""Runbase API — FastAPI application factory."""
 
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AlgoCell API",
+    title="Runbase API",
     description="Computation-job platform for scientific algorithms.",
     version="0.1.0",
     docs_url="/docs",

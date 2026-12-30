@@ -17,7 +17,7 @@ from app.core.enums import (
     UserRole,
 )
 from app.core.errors import (
-    AlgoCellError,
+    AppError,
     AuthenticationError,
     AuthorizationError,
     ConflictError,
@@ -80,7 +80,7 @@ class TestCentralEnums:
 
 class TestErrorModel:
     def test_base_error_has_code(self) -> None:
-        err = AlgoCellError()
+        err = AppError()
         assert err.code == "internal_error"
         assert err.status_code == 500
 

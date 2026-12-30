@@ -1,10 +1,10 @@
-"""baseline — AlgoCell computation-job platform schema
+"""baseline — Runbase computation-job platform schema
 
 Revision ID: 0001_baseline
 Revises:
 Create Date: 2026-03-26
 
-Baseline migration that creates all tables for the AlgoCell platform.
+Baseline migration that creates all tables for the Runbase platform.
 The migrations are the one source of the schema: the ORM models match them
 (tests/test_migrations.py), and packages/db/schema.sql is generated from
 them (scripts/dump_schema.py).

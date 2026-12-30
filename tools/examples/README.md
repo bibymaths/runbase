@@ -1,7 +1,7 @@
 # Tool Integration Templates
 
 This directory contains **four canonical integration templates**, one for each
-combination of runtime type and install mode that AlgoCell supports.
+combination of runtime type and install mode that Runbase supports.
 
 | Directory | Runtime | Install mode | Runner class |
 |-----------|---------|--------------|--------------|

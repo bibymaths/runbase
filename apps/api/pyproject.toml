@@ -1,7 +1,7 @@
 [project]
-name = "algocell-api"
+name = "runbase-api"
 version = "0.1.0"
-description = "AlgoCell — computation-job platform API"
+description = "Runbase — computation-job platform API"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.111.0",
