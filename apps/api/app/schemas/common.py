@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Generic, TypeVar
-
 from pydantic import BaseModel
 
 from app.core.enums import InstallMode, JobStatus, RuntimeType
-
-T = TypeVar("T")
 
 # Re-export enums so existing imports from schemas.common keep working.
 __all__ = [
@@ -33,7 +29,7 @@ class PageMeta(BaseModel):
     total_pages: int
 
 
-class Page(BaseModel, Generic[T]):
+class Page[T](BaseModel):
     items: list[T]
     meta: PageMeta
 

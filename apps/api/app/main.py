@@ -10,7 +10,6 @@ from fastapi.staticfiles import StaticFiles
 from app.api.routes import admin, artifacts, auth, health, jobs, preferences, tools
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
-
 from app.db.seed import seed_dev_user
 from app.db.session import SessionLocal
 

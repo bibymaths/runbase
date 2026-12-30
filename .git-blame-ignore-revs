@@ -1,0 +1,3 @@
+# Formatting-only commits; git config blame.ignoreRevsFile .git-blame-ignore-revs
+# style(api): apply ruff format
+c76da80d6231c41803a1a62a8287ac479408741a
