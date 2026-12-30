@@ -186,6 +186,18 @@ WRITES = [
     ("POST", "/jobs/{job}/retry", None, "user", "job.retry"),
     ("POST", "/sweeps", {"tool_slug": "{tool}", "grid": {"x": [1, 2]}}, "user", "sweep.submit"),
     ("POST", "/sweeps/{sweep}/cancel", None, "user", "sweep.cancel"),
+    (
+        "POST",
+        "/pipelines",
+        {
+            "steps": [
+                {"name": "a", "tool_slug": "{tool}"},
+                {"name": "b", "tool_slug": "{tool}", "after": ["a"]},
+            ]
+        },
+        "user",
+        "pipeline.submit",
+    ),
     ("POST", "/sweeps/{sweep}/retry", None, "user", "sweep.retry"),
     ("DELETE", "/artifacts/{artifact}", None, "admin", "artifact.delete"),
     ("PUT", "/preferences", {"theme": "dark"}, "user", "preferences.update"),
@@ -211,6 +223,8 @@ def _fill(value, ids):
         return value.format(**ids)
     if isinstance(value, dict):
         return {k: _fill(v, ids) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_fill(v, ids) for v in value]
     return value
 
 

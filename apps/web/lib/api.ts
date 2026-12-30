@@ -99,6 +99,8 @@ export const api = {
   getJobArtifacts: (publicId: string) => fetchApi<unknown>(`/jobs/${publicId}/artifacts`),
   getJobLogs: (publicId: string, params?: Record<string, string>) => { const qs = params ? new URLSearchParams(params).toString() : ''; return fetchApi<unknown>(`/jobs/${publicId}/logs${qs ? '?' + qs : ''}`); },
   getJobEvents: (publicId: string) => fetchApi<unknown>(`/jobs/${publicId}/events`),
+  getJobDependencies: (publicId: string) => fetchApi<unknown>(`/jobs/${publicId}/dependencies`),
+  createPipeline: (data: Record<string, unknown>) => fetchApi<unknown>('/pipelines', { method: 'POST', body: JSON.stringify(data) }),
   downloadArtifact,
   streamJobLogs,
   getPreferences: () => fetchApi<unknown>('/preferences'),

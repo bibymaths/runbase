@@ -295,4 +295,19 @@ CREATE INDEX ix_jobs_sweep_id ON jobs (sweep_id);
 
 UPDATE alembic_version SET version_num='0005_sweeps' WHERE alembic_version.version_num = '0004_env_script_install_mode';
 
+-- Running upgrade 0005_sweeps -> 0006_job_dependencies
+
+CREATE TABLE job_dependencies (
+    job_id VARCHAR(36) NOT NULL,
+    depends_on_id VARCHAR(36) NOT NULL,
+    alias VARCHAR(120) NOT NULL,
+    PRIMARY KEY (job_id, depends_on_id),
+    FOREIGN KEY(job_id) REFERENCES jobs (id) ON DELETE CASCADE,
+    FOREIGN KEY(depends_on_id) REFERENCES jobs (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_job_dependencies_depends_on_id ON job_dependencies (depends_on_id);
+
+UPDATE alembic_version SET version_num='0006_job_dependencies' WHERE alembic_version.version_num = '0005_sweeps';
+
 COMMIT;

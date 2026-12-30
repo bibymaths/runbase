@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.db.session import create_engine_for
 from app.models.job import Job
 from app.schedulers.local_scheduler import LocalScheduler
+from app.services import dependencies
 
 logger = logging.getLogger(__name__)
 
@@ -115,12 +116,9 @@ def run_batch(batch_size: int | None = None, max_workers: int | None = None) -> 
     db = session_factory()
 
     try:
+        dependencies.cancel_blocked(db)
         pending_jobs = (
-            db.query(Job)
-            .filter(Job.status == "pending")
-            .order_by(Job.created_at.asc())
-            .limit(size)
-            .all()
+            dependencies.runnable_pending(db).order_by(Job.created_at.asc()).limit(size).all()
         )
         for job in pending_jobs:
             scheduler.enqueue(job.id)

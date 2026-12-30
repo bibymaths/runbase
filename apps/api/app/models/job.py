@@ -169,3 +169,19 @@ class JobResult(Base):
 
     # Relationships
     job: Mapped[Job] = relationship("Job", back_populates="result")
+
+
+class JobDependency(Base):
+    """A job waits for another to succeed, and gets its outputs (#57)."""
+
+    __tablename__ = "job_dependencies"
+
+    job_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True
+    )
+    depends_on_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    # The folder under the job's inputs/ that gets the dependency's artifacts:
+    # its step name in a pipeline, else its public id.
+    alias: Mapped[str] = mapped_column(String(120), nullable=False)

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import DomainValidationError, NotFoundError
-from app.models.job import Job, JobEvent, JobInput
+from app.models.job import Job
 from app.models.sweep import Sweep
 from app.models.tool import Tool
 from app.schemas.sweep import SweepCreate
@@ -81,24 +81,15 @@ def create(db: Session, data: SweepCreate, user_id: str | None) -> Sweep:
     db.add(sweep)
     db.flush()
     for inputs in sets:
-        job = Job(
-            public_id=job_service._generate_public_id(),
-            tool_id=tool.id,
+        job_service.new_job(
+            db,
+            tool,
+            inputs,
             user_id=user_id,
             submit_source="sweep",
             timeout_seconds=data.timeout_seconds,
             sweep_id=sweep.id,
-        )
-        db.add(job)
-        db.flush()
-        db.add(JobInput(job_id=job.id, input_json=inputs))
-        db.add(
-            JobEvent(
-                job_id=job.id,
-                level="info",
-                event_type="job.submitted",
-                message=f"Job submitted in sweep {sweep.public_id}.",
-            )
+            message=f"Job submitted in sweep {sweep.public_id}.",
         )
     db.commit()
     db.refresh(sweep)

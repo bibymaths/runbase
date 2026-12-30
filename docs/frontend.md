@@ -67,6 +67,12 @@ Tool metadata, input/output schemas, artifact rules, resource defaults, and vers
 
 Authentication form (stub).
 
+### `/jobs/[id]` — Dependencies
+
+A job that waits for others, or that others wait for, shows both lists under
+its times: "Waits for" (with the `inputs/<name>/` folder each one's outputs go
+to) and "Then".
+
 ### `/sweeps` — Sweeps
 
 The sweeps with a progress bar each. `/sweeps/new` starts one: a tool, the

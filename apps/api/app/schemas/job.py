@@ -63,6 +63,9 @@ class JobCreate(BaseModel):
     )
 
     tool_slug: str = Field(..., description="Slug of the tool to run.")
+    depends_on: list[str] | None = Field(
+        None, description="Public ids of jobs this one waits for; it gets their outputs."
+    )
     tool_version_id: str | None = Field(
         None, description="Pin to a specific tool version (optional)."
     )
@@ -143,3 +146,31 @@ JobStatusFilter = Literal[
 
 # Allowed stream types for log filtering
 StreamTypeFilter = Literal["stdout", "stderr", "system"]
+
+
+class PipelineStep(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120, pattern=r"^[A-Za-z0-9._-]+$")
+    tool_slug: str
+    input_json: dict[str, Any] | None = None
+    after: list[str] = Field(default_factory=list, description="Steps this one waits for.")
+    timeout_seconds: int | None = Field(None, ge=1)
+
+
+class PipelineCreate(BaseModel):
+    """Jobs that wait for each other: a small DAG of named steps."""
+
+    steps: list[PipelineStep] = Field(..., min_length=1)
+
+
+class PipelineRead(BaseModel):
+    jobs: dict[str, str] = Field(..., description="Each step's job public id.")
+
+
+class DependencyRead(BaseModel):
+    alias: str
+    job: JobSummary
+
+
+class JobDependencies(BaseModel):
+    depends_on: list[DependencyRead]
+    needed_by: list[JobSummary]

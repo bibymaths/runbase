@@ -173,6 +173,11 @@ class BaseRunner(ABC):
             job.working_directory = str(workdir)
             db.commit()
 
+            # The outputs of the jobs this one waited for: <workdir>/inputs/<alias>/.
+            from app.services import dependencies
+
+            dependencies.stage_inputs(db, job, workdir)
+
             # Get primary input
             job_input = db.query(JobInput).filter(JobInput.job_id == job.id).first()
 

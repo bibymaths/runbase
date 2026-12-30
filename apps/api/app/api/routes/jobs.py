@@ -15,12 +15,14 @@ from app.api.deps import Principal, require_user
 from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.artifact import Artifact
-from app.models.job import Job, JobEvent, JobInput, JobResult
+from app.models.job import Job, JobDependency, JobEvent, JobInput, JobResult
 from app.schemas.artifact import ArtifactRead
 from app.schemas.common import Page, PageMeta, SuccessResponse
 from app.schemas.job import (
+    DependencyRead,
     JobCancel,
     JobCreate,
+    JobDependencies,
     JobEventRead,
     JobInputRead,
     JobLogRead,
@@ -124,11 +126,14 @@ def submit_job(
     body: JobCreate, db: Session = Depends(get_db), user: Principal = Depends(require_user)
 ) -> JobRead:
     """Submit a new computation job for the specified tool, owned by the caller."""
+    for dep in job_service.resolve_jobs(db, body.depends_on or []):
+        _check_owner(dep, user)
     try:
         job = job_service.submit_job(
             db=db,
             tool_slug=body.tool_slug,
             user_id=user.id,
+            depends_on=body.depends_on,
             input_json=body.input_json,
             submit_source=body.submit_source,
             timeout_seconds=body.timeout_seconds,
@@ -193,6 +198,31 @@ def retry_job(
         raise
     audit_service.record(db, user, "job.retry", "job", new_job.public_id, {"retry_of": public_id})
     return JobRead.model_validate(new_job)
+
+
+@router.get(
+    "/{public_id}/dependencies",
+    response_model=JobDependencies,
+    summary="What a job waits for, and what waits for it",
+)
+def get_job_dependencies(public_id: str, db: Session = Depends(get_db)) -> JobDependencies:
+    job = _get_job_or_404(public_id, db)
+    links = db.query(JobDependency).filter(JobDependency.job_id == job.id).all()
+    depends_on = [
+        DependencyRead(
+            alias=link.alias, job=JobSummary.model_validate(db.get(Job, link.depends_on_id))
+        )
+        for link in links
+    ]
+    after = (
+        db.query(Job)
+        .join(JobDependency, JobDependency.job_id == Job.id)
+        .filter(JobDependency.depends_on_id == job.id)
+        .all()
+    )
+    return JobDependencies(
+        depends_on=depends_on, needed_by=[JobSummary.model_validate(j) for j in after]
+    )
 
 
 @router.get(

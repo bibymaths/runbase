@@ -15,6 +15,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Job, JobLog, Artifact, JobEvent, JobStatus } from "@/types";
 import { api } from "@/lib/api";
+import { JobDependencies } from "@/components/jobs/dependencies";
 import { toast } from "sonner";
 import {
   Download,
@@ -376,6 +377,8 @@ export default function JobDetailPage() {
         <MetaCard label="Retries" value={String(j.retry_count)} />
         <MetaCard label="Runner" value={j.runner_host ?? "—"} />
       </div>
+
+      <JobDependencies publicId={publicId} />
 
       {/* Failure reason */}
       {j.failure_reason && (

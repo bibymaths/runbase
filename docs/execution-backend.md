@@ -279,6 +279,18 @@ cluster is needed.
 
 ---
 
+## Dependencies between jobs
+
+Before each poll, the scheduler (local or SLURM, and `--batch`) cancels the
+pending jobs whose dependency failed, was cancelled or timed out, with the
+jobs after them, and then takes only pending jobs whose dependencies have all
+succeeded (`app/services/dependencies.py`). A runner copies each dependency's
+artifacts from the storage into `<workdir>/inputs/<alias>/` before the
+command runs, so a command reads them as `${workdir}/inputs/<alias>/<file>`.
+See [Pipelines](api-reference.md#pipelines).
+
+---
+
 ## After-job hooks
 
 A hook does something with a finished job's outputs (register them
