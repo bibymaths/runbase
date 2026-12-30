@@ -2,6 +2,23 @@
 
 A modular platform for submitting, tracking, and managing computation jobs backed by pluggable algorithm tools. Runbase provides a tool registry, job execution engine with pluggable runners and schedulers, artifact management, and a minimal web interface.
 
+## Use this template
+
+1. **Use this template → Create a new repository**, then clone it.
+2. Give it your name. The script rewrites the template's names, licence
+   holder, contact email and default accent, and removes the template-only
+   files:
+
+   ```bash
+   python scripts/init_project.py --name "Acme Jobs" --slug acme-jobs \
+     --author "Ada Lovelace" --email ada@acme.example --repository acme/acme-jobs
+   git diff && git commit -am "Initialise from the template"
+   ```
+
+   `--dry-run` shows what would change first. The script needs only Python
+   3.11+, and refuses to run with uncommitted changes.
+3. Follow the quick start below.
+
 ## Repository structure
 
 ```
@@ -110,6 +127,12 @@ Then open <http://localhost:8001> to browse the docs. The docs server uses port 
 | [Testing](docs/testing.md) | Test infrastructure, fixtures, running tests |
 | [Contributing](docs/contributing.md) | Code style, commit conventions, PR workflow |
 
+## Sibling template
+
+[studybase](https://github.com/bibymaths/studybase) is the data-catalogue
+template on the same stack (FastAPI, Next.js, SQLite or PostgreSQL). The two
+share their conventions, so a project can use both side by side.
+
 ## License
 
-See [LICENSE](LICENSE) for details.
+MIT: see [LICENSE](LICENSE).

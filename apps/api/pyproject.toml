@@ -3,6 +3,7 @@ name = "runbase-api"
 version = "0.1.0"
 description = "Runbase — computation-job platform API"
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = [
     "fastapi>=0.111.0",
     "uvicorn[standard]>=0.29.0",
