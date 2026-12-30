@@ -18,23 +18,19 @@ _STUB_USER_ID = "00000000-0000-0000-0000-000000000000"
 
 @router.get(
     "",
-    response_model=UserPreferenceRead | None,
+    response_model=UserPreferenceRead,
     summary="Get current user preferences",
-    description="Return the preference record for the authenticated user, or null if none set.",
+    description=(
+        "Return the preferences of the authenticated user; the defaults (with a null id) "
+        "when none are saved."
+    ),
 )
-def get_preferences(db: Session = Depends(get_db)) -> UserPreferenceRead | None:
+def get_preferences(db: Session = Depends(get_db)) -> UserPreferenceRead:
     """Fetch the current user's display preferences."""
-    pref = db.query(UserPreference).filter(
-        UserPreference.user_id == _STUB_USER_ID
-    ).first()
+    pref = db.query(UserPreference).filter(UserPreference.user_id == _STUB_USER_ID).first()
     if not pref:
-        # Return in-memory defaults — don't write to DB yet
-        return UserPreferenceRead(
-            user_id=_STUB_USER_ID,
-            theme="system",
-            accent_color=None,
-            particles_enabled=True,
-        )
+        # The schema's defaults, in memory; nothing is written until a PUT.
+        return UserPreferenceRead(user_id=_STUB_USER_ID)
     return UserPreferenceRead.model_validate(pref)
 
 
@@ -54,7 +50,8 @@ def update_preferences(
         pref = UserPreference(user_id=_STUB_USER_ID)
         db.add(pref)
 
-    update_data = body.model_dump(exclude_unset=True)
+    # A null field means "leave as is": the columns are NOT NULL.
+    update_data = body.model_dump(exclude_unset=True, exclude_none=True)
     for field, value in update_data.items():
         setattr(pref, field, value)
 

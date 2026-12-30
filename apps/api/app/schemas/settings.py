@@ -14,13 +14,14 @@ from app.core.enums import Theme
 class UserPreferenceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: UUID              # ← was str
-    user_id: UUID         # ← was str
+    # None while nothing is saved (GET returns the defaults below).
+    id: UUID | None = None
+    user_id: UUID
     theme: str = Field("system", description="UI theme: 'light', 'dark', or 'system'.")
     accent_color: str = Field("turquoise", description="Named accent colour for the UI.")
     particles_enabled: bool = Field(True, description="Whether the background particle effect is shown.")
-    created_at: datetime | None = None   # ← was str
-    updated_at: datetime | None = None   # ← was str
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class UserPreferenceUpdate(BaseModel):

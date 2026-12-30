@@ -415,8 +415,28 @@ class TestAdmin:
 
 class TestPreferences:
     def test_get_preferences_empty(self, client: TestClient) -> None:
+        client.delete("/preferences")
         r = client.get("/preferences")
         assert r.status_code == 200
+        body = r.json()
+        # The schema's defaults, not None, when nothing is saved (#19).
+        assert body["theme"] == "system"
+        assert body["accent_color"] == "turquoise"
+        assert body["particles_enabled"] is True
+        assert body["id"] is None
+
+    def test_defaults_come_back_after_reset(self, client: TestClient) -> None:
+        client.put("/preferences", json={"accent_color": "violet"})
+        assert client.get("/preferences").json()["accent_color"] == "violet"
+        client.delete("/preferences")
+        assert client.get("/preferences").json()["accent_color"] == "turquoise"
+
+    def test_put_null_keeps_the_saved_value(self, client: TestClient) -> None:
+        client.put("/preferences", json={"accent_color": "violet"})
+        r = client.put("/preferences", json={"accent_color": None, "theme": "dark"})
+        assert r.status_code == 200
+        assert r.json()["accent_color"] == "violet"
+        assert r.json()["theme"] == "dark"
 
     def test_put_preferences(self, client: TestClient) -> None:
         r = client.put("/preferences", json={"theme": "dark"})
