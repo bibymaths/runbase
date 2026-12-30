@@ -14,10 +14,13 @@ lines.
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import os
 import re
 import shutil
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 from app.core.config import settings
@@ -31,6 +34,7 @@ BUILD_ENV_KEYS = {
     "SSL_CERT_FILE", "SSL_CERT_DIR",
     "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "CARGO_NET_OFFLINE",
     "JAVA_HOME", "MAVEN_OPTS", "MAVEN_ARGS", "GRADLE_USER_HOME", "GRADLE_OPTS",
+    "R_LIBS", "R_LIBS_USER", "R_LIBS_SITE", "RENV_PATHS_ROOT", "RENV_PATHS_CACHE",
 }  # fmt: skip
 
 LOG_TAIL_LINES = 20
@@ -119,3 +123,16 @@ def mirror(source: Path, dest: Path, keep: tuple[str, ...] = ()) -> None:
             mirror(item, target)
         elif not target.exists() or target.stat().st_mtime_ns != item.stat().st_mtime_ns:
             shutil.copy2(item, target)
+
+
+@contextlib.contextmanager
+def build_lock(path: Path) -> Iterator[None]:
+    """Hold an exclusive lock on ``path`` (a file), so two jobs of one tool
+    do not build or restore at once; the second waits, then finds it done."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)

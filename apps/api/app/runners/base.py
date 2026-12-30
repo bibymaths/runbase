@@ -61,6 +61,11 @@ class BaseRunner(ABC):
         and the result's summary); None when there is nothing to record."""
         return None
 
+    def job_env(self, tool: Tool) -> dict[str, str]:
+        """Variables the runner adds to the job's sanitised environment (an R
+        library, a Julia project); none by default."""
+        return {}
+
     @abstractmethod
     def collect_artifacts(self, job: Job, workdir: Path) -> list[Path]:
         """Gather output artifact file paths from the working directory."""
@@ -222,6 +227,7 @@ class BaseRunner(ABC):
             # Subprocess execution
             timeout = job.timeout_seconds or settings.default_job_timeout
             env = self._sanitize_env(workdir)
+            env.update(self.job_env(tool))
             memory_mb = (tool.resource_defaults_json or {}).get("memory_mb")
             preexec = self._make_preexec(timeout, int(memory_mb) if memory_mb else None)
 

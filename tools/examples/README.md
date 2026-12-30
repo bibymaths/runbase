@@ -1,6 +1,6 @@
 # Tool Integration Templates
 
-This directory contains **eight canonical integration templates**, one for each
+This directory contains **nine canonical integration templates**, one for each
 combination of runtime type and install mode that Runbase supports.
 
 | Directory | Runtime | Install mode | Runner class |
@@ -13,6 +13,7 @@ combination of runtime type and install mode that Runbase supports.
 | `executable/` | any (`shell` here) | `executable` | `ExecutableRunner` |
 | `rust-cargo/` | `rust` | `cargo` | `CargoRunner` |
 | `java-jar/` | `java` | `jar` | `JarRunner` |
+| `r-script/` | `r` | `r-script` | `RScriptRunner` |
 
 `after-job-hook/` is not a tool but an after-job hook: it writes a JSON
 manifest of a finished job's outputs (see its README).

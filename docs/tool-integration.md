@@ -16,6 +16,7 @@ Runbase runs tools in any language. `runtime_type` is a label for the tool's lan
 | any | `executable` | `ExecutableRunner` | A program in any language: Rust, Go, Fortran, C, a script with a shebang |
 | `rust` | `cargo` | `CargoRunner` | A Rust crate built with `cargo build --release --locked`, then run |
 | `java`, `kotlin`, ... | `jar` | `JarRunner` | A jar, or a Maven or Gradle project built into one, run with `java` |
+| `r` | `r-script` | `RScriptRunner` | An R script with the packages an `renv.lock` pins |
 
 The worker picks the runner from this table for each job; see
 [Execution backend](execution-backend.md#runner-registry).
@@ -76,6 +77,23 @@ the default. A larger heap needs a larger `memory_mb`; above about 2 GiB of
 heap the JVM's other reservations need room too. See
 `tools/examples/java-jar/`.
 
+## R with renv (`r-script`)
+
+`source_reference` is the project folder, with `renv.lock`, and `entrypoint`
+the script in it. Before the first job with a given lock file the worker runs
+`renv::restore()` into a library of its own,
+`<storage>/builds/<slug>/library/<lock hash>/`; later jobs reuse it, a
+changed lock gets a new one, and a failed restore is tried again by the next
+job. The project's folder is not written to. The job runs `Rscript <script>
+<arguments>` with that library on `R_LIBS`. Each job records the lock file's
+SHA-256 and the R version.
+
+The worker's R needs renv. The restore sees `R_LIBS`, `R_LIBS_USER`,
+`R_LIBS_SITE`, `RENV_PATHS_ROOT` and `RENV_PATHS_CACHE` (set the last to share
+downloaded packages between tools). R from conda-forge in a pixi
+environment runs through `env-script` instead. See
+`tools/examples/r-script/`.
+
 ## Scripts in a pixi or uv environment (`env-script`)
 
 Many tools are Python, R or Julia libraries rather than executables: a script calls them,
@@ -125,9 +143,9 @@ Set the tool's language and interpreter:
 ```
 
 The job runs `pixi run ... --frozen -e default Rscript summarise.R --values 2,4`
-and records the `pixi.lock` hash and the interpreter. For R projects locked
-with renv, or Julia projects with a `Manifest.toml`, see their own install
-modes.
+and records the `pixi.lock` hash and the interpreter. R projects locked with
+renv use `r-script`, and Julia projects with a `Manifest.toml` their own
+install mode.
 
 See `tools/examples/python-env-script/` for a worked example.
 

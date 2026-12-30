@@ -33,6 +33,8 @@ class InstallMode(StrEnum):
     cargo = "cargo"
     # A jar (JVM languages), or one built with Maven or Gradle (JarRunner).
     jar = "jar"
+    # An R script with the packages an renv lock file pins (RScriptRunner).
+    r_script = "r-script"
 
 
 class EventLevel(StrEnum):
