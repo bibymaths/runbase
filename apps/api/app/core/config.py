@@ -45,6 +45,23 @@ class Settings(BaseSettings):
     # The web app's accent colour until a user picks one.
     accent_color: Accent = "turquoise"
 
+    # Who may use the API (see docs/deployment.md#authentication), as in studybase:
+    #   jwt (default): users with passwords (users table); POST /auth/login
+    #       issues a JSON Web Token.  Roles: user (submits jobs) < admin.
+    #   single-user: one admin, ADMIN_USERNAME / ADMIN_PASSWORD below.
+    #   none: no login; only requests from this machine are accepted, as an
+    #       admin (local use only; refused in production).
+    auth_mode: Literal["none", "single-user", "jwt"] = "jwt"
+    # Secret that signs the tokens (32+ characters; required in production).
+    # Unset in development: a random one per process (logins end on restart).
+    jwt_secret: str | None = None
+    # How long a login lasts, in minutes.
+    jwt_expire_minutes: int = Field(480, gt=0)
+    # single-user: the one admin.  jwt: the first admin, created at start-up
+    # when no user of that name (an email) exists.
+    admin_username: str | None = None
+    admin_password: str | None = None
+
     # Database connection string (SQLAlchemy URL).
     #   SQLite (default, no server needed): sqlite:///./data/app.db
     #   PostgreSQL (install the "postgres" extra):
@@ -55,8 +72,28 @@ class Settings(BaseSettings):
     # applied separately (python -m app.db.migrate).
     auto_migrate: bool = True
 
-    # Folder for job working directories, uploads and artifacts.
+    # Folder for job working directories (always local), and for artifacts with
+    # STORAGE_BACKEND=local.
     artifact_storage_root: str = "storage_data"
+    # Where artifacts are kept: local (ARTIFACT_STORAGE_ROOT) or s3 (S3 or an
+    # S3-compatible service such as MinIO; the S3_* settings below; install
+    # the "s3" extra).
+    storage_backend: Literal["local", "s3"] = "local"
+    # STORAGE_BACKEND=s3.  S3_ENDPOINT_URL for MinIO and the like (e.g.
+    # http://localhost:9000); unset for AWS.  Credentials may also come from
+    # the usual AWS settings (AWS_ACCESS_KEY_ID, ~/.aws, an instance role).
+    s3_endpoint_url: str | None = None
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: str | None = None
+    s3_bucket_name: str | None = None
+    s3_region: str | None = None
+    # Key prefix inside the bucket, e.g. a deployment name (studybase uses
+    # S3_PREFIX the same way, so both can share one bucket).
+    s3_prefix: str = ""
+    # Retention, in days after a job finished; 0 keeps them for ever (the
+    # default).  python -m app.cleanup shows what is due, --apply deletes it.
+    retention_workdir_days: int = Field(0, ge=0)
+    retention_artifact_days: int = Field(0, ge=0)
 
     # Job execution: the timeout a job gets when it names none, and the most
     # a job may ask for (seconds).
@@ -69,6 +106,23 @@ class Settings(BaseSettings):
     worker_concurrency: int = Field(4, gt=0)
     worker_poll_interval: float = Field(2.0, gt=0)
     batch_size: int = Field(10, gt=0)
+
+    # Where the worker runs jobs: local (in its own processes) or slurm (sbatch;
+    # the worker then needs sbatch, squeue, sacct and scancel on PATH, and a
+    # filesystem it shares with the compute nodes for ARTIFACT_STORAGE_ROOT).
+    scheduler: Literal["local", "slurm"] = "local"
+    # SLURM options for every job, each left out of the batch script when
+    # empty (the cluster's defaults then apply). A tool's resource_defaults_json
+    # overrides them: partition, account, qos, time, memory_mb, cpu.
+    slurm_partition: str = ""
+    slurm_account: str = ""
+    slurm_qos: str = ""
+    # Time limit as SLURM takes it (minutes, or D-HH:MM:SS). Empty: the job's
+    # own timeout (DEFAULT_JOB_TIMEOUT unless the job names one).
+    slurm_time: str = ""
+    # Memory per node as SLURM takes it, e.g. 4G.
+    slurm_mem: str = ""
+    slurm_cpus_per_task: str = ""
 
     # Seashells live terminal streaming of job output (sends it to that server).
     seashells_enabled: bool = False
@@ -93,6 +147,18 @@ class Settings(BaseSettings):
         if self.environment != "production":
             return []
         problems = []
+        if self.auth_mode == "none":
+            problems.append("AUTH_MODE is none: use jwt or single-user in production")
+        if self.auth_mode in {"jwt", "single-user"} and len(self.jwt_secret or "") < 32:
+            problems.append("JWT_SECRET is not set or shorter than 32 characters")
+        if self.auth_mode == "single-user" and (
+            not self.admin_username or len(self.admin_password or "") < 12
+        ):
+            problems.append(
+                "ADMIN_USERNAME and ADMIN_PASSWORD (12+ characters) are needed for single-user"
+            )
+        if self.storage_backend == "s3" and not self.s3_bucket_name:
+            problems.append("STORAGE_BACKEND is s3 but S3_BUCKET_NAME is not set")
         origins = self.cors_origin_list()
         if "*" in origins:
             problems.append("CORS_ORIGINS is '*': list the allowed origins instead")

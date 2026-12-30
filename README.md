@@ -58,8 +58,7 @@ API docs: <http://localhost:8000/docs>
 ### 2. Start the frontend
 
 ```bash
-cd apps/web
-npm install
+npm ci        # from the repository root (npm workspaces)
 npm run dev
 ```
 
@@ -98,7 +97,7 @@ python -m app.workers
 
 **Runners** execute tool processes in isolated working directories with sanitized environments and resource limits. Four built-in runners cover Python (submodule, PyPI) and C++ (submodule, binary) tools.
 
-**Schedulers** dispatch jobs to runners. The local scheduler uses a thread pool; the SLURM adapter generates HPC batch commands.
+**Schedulers** dispatch jobs to runners. The local scheduler uses a thread pool; the SLURM scheduler submits jobs to a cluster with `sbatch` and polls `squeue` and `sacct`.
 
 **Workers** poll the scheduler in a continuous loop or process a fixed batch and exit.
 

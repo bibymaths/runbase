@@ -57,8 +57,7 @@ The API serves on [http://localhost:8000](http://localhost:8000) with interactiv
 ### 3. Start the frontend
 
 ```bash
-cd apps/web
-npm install
+npm ci        # from the repository root (npm workspaces)
 npm run dev
 ```
 
@@ -109,14 +108,54 @@ reads `infra/.env` at build time. Real environment variables win over both.
 | `SEASHELLS_URL` | `https://seashells.io` | Seashells server URL |
 | `CORS_ORIGINS` | `http://localhost:3000` | Browser origins allowed to call the API, comma-separated; `*` and localhost are refused in production |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Where the browser reaches the API (web app, build time) |
+| `AUTH_MODE` | `jwt` | `jwt`, `single-user` or `none` (see [Authentication](#authentication)) |
+| `JWT_SECRET` | random per process | Signs the tokens; 32+ characters, required in production |
+| `JWT_EXPIRE_MINUTES` | `480` | How long a login lasts |
+| `ADMIN_USERNAME` | empty | `single-user`: the admin; `jwt`: the first admin, created at start-up |
+| `ADMIN_PASSWORD` | empty | Their password (12+ characters) |
+| `SCHEDULER` | `local` | Where the worker runs jobs: `local` or `slurm` |
+| `SLURM_PARTITION`, `SLURM_ACCOUNT`, `SLURM_QOS`, `SLURM_TIME`, `SLURM_MEM`, `SLURM_CPUS_PER_TASK` | empty | Options for every SLURM job; empty ones are left to the cluster |
+| `STORAGE_BACKEND` | `local` | Where artifacts are kept: `local` or `s3` |
+| `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`, `S3_REGION`, `S3_PREFIX` | empty | `STORAGE_BACKEND=s3`; the bucket is required in production |
+| `RETENTION_WORKDIR_DAYS`, `RETENTION_ARTIFACT_DAYS` | `0` | Days after a job finished until `python -m app.cleanup --apply` deletes its folder or artifacts; 0 keeps them |
 | `ENV_FILE` | `infra/.env` and `apps/api/.env` | Which `.env` files the API reads, separated by `:`; empty for none |
 
 ### Production
 
 With `ENVIRONMENT=production`, the API checks its settings at start-up and
-refuses to start, naming each problem. Today it checks that `CORS_ORIGINS`
-names the web app's public origin (not `*`, not localhost); the
-authentication settings join the check with real logins (#27).
+refuses to start, naming each problem:
+
+- `AUTH_MODE` is not `none`;
+- `JWT_SECRET` has 32 or more characters (`jwt` and `single-user`);
+- `single-user` has `ADMIN_USERNAME` and an `ADMIN_PASSWORD` of 12 or more
+  characters;
+- `CORS_ORIGINS` names the web app's public origin (not `*`, not localhost).
+
+### Authentication
+
+`AUTH_MODE` chooses who may use the API, with the same settings and
+behaviour as studybase:
+
+| Mode | Who | Roles |
+|---|---|---|
+| `jwt` (default) | users with passwords in the `users` table; `POST /auth/login` issues a JSON Web Token signed with `JWT_SECRET`, valid for `JWT_EXPIRE_MINUTES` | `user` or `admin`, read from the database on every request |
+| `single-user` | one admin, `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` |
+| `none` | no login: requests from this machine only (loopback), as an admin | `admin`; refused in production |
+
+Passwords are hashed with scrypt from Python's standard library. In `jwt`
+mode, the first admin is created at start-up from `ADMIN_USERNAME` (an
+email) and `ADMIN_PASSWORD`; more users come from the web app's admin
+routes, `POST /admin/users`, or the command line:
+
+```bash
+cd apps/api
+uv run python scripts/create_user.py --email ada@example.org --role admin
+```
+
+Without `JWT_SECRET`, development uses a random secret per process, so
+logins end when the API restarts. With studybase next to it, the same
+`AUTH_MODE`, users (log in with the same name) and `JWT_SECRET` let one login
+work for both APIs.
 
 ---
 
@@ -180,25 +219,46 @@ tables on first start.
 - Set `DEBUG=false`
 - SQLite suits one machine with one API process and one worker; for several API processes or hosts, use PostgreSQL (e.g. a managed instance such as AWS RDS or Cloud SQL)
 - Configure `CORS_ORIGINS` to match your frontend domain
-- Mount a persistent volume for `ARTIFACT_STORAGE_ROOT`, or switch to S3/MinIO
+- Mount a persistent volume for `ARTIFACT_STORAGE_ROOT`, or keep artifacts in S3 (`STORAGE_BACKEND=s3`)
 
 ### Artifact storage
 
-In development, artifacts are stored on the local filesystem under `storage_data/`. The `LocalStorageBackend` class in `app/storage/local.py` provides:
+Artifacts go through one storage interface (`app/storage/__init__.py`, the
+same as studybase's): `put`, `open`, `url`, `delete`, `exists`, `size` and
+`keys`. `STORAGE_BACKEND` chooses where they are kept:
 
-```python
-save(data, filename, sub="uploads")  # Store file, return relative path
-get_path(storage_path)               # Resolve to absolute path
-delete(storage_path)                 # Remove file
-url(storage_path)                    # Return /files/{path} URL
+- `local` (default): files under `ARTIFACT_STORAGE_ROOT/artifacts/`;
+- `s3`: objects in `S3_BUCKET_NAME` under `S3_PREFIX`, on AWS or any
+  S3-compatible service (`S3_ENDPOINT_URL`, e.g. MinIO). Install the extra:
+  `uv sync --extra s3`. With studybase in the same bucket, give each its own
+  prefix.
+
+Jobs' working folders always stay on the local filesystem, because runners
+need real files; a job's artifacts are copied into the storage when it
+succeeds. Downloads (`GET /artifacts/{id}/download`, with a login) stream from
+the storage, and deleting an artifact deletes its stored file too.
+
+### Retention
+
+`RETENTION_WORKDIR_DAYS` and `RETENTION_ARTIFACT_DAYS` delete a finished job's
+working folder and its artifacts that many days after it finished; `0`, the
+default, keeps them for ever. Nothing is deleted on its own: run the cleanup,
+for example daily from cron.
+
+```bash
+cd apps/api
+uv run python -m app.cleanup            # shows what is due (a dry run)
+uv run python -m app.cleanup --apply    # deletes it
 ```
 
-For production, replace with an S3-compatible backend using the same interface. The `StorageBackend` enum already includes an `s3` value.
+Jobs that have not finished are never touched, only folders inside
+`ARTIFACT_STORAGE_ROOT` are deleted, and each deletion is a
+`retention.cleanup` event on the job.
 
 ### Worker deployment
 
 - Run workers as separate processes or containers.
-- For HPC: configure `RUNNER_TYPE=slurm` and implement the SLURM adapter with real `sbatch` calls.
+- For HPC: set `SCHEDULER=slurm` and the `SLURM_*` options your cluster needs, and run the worker on a login node ([Execution backend](execution-backend.md#slurm-scheduler)).
 - For cloud: adapt the scheduler to use a message queue (SQS, Redis, etc.).
 
 ### Frontend deployment
@@ -207,12 +267,22 @@ For production, replace with an S3-compatible backend using the same interface. 
 - Deploy the `.next` output to Vercel, a Node.js server, or a static export.
 - Set `NEXT_PUBLIC_API_URL` to the production API URL at build time.
 
+### The documentation site
+
+`.github/workflows/docs.yml` builds the docs (`zensical build --strict`) on
+every push to `main` and deploys them to GitHub Pages. Turn Pages on once, with
+**GitHub Actions** as the source (Settings → Pages), or from the command line:
+
+```bash
+gh api -X POST repos/OWNER/REPO/pages -f build_type=workflow
+```
+
 ### Security checklist
 
 - [ ] Set strong database credentials
 - [ ] Enable HTTPS on API and frontend
 - [ ] Configure CORS origins for production domains only
-- [ ] Implement authentication enforcement (currently stub)
+- [ ] Set `JWT_SECRET` (32+ characters) and keep `AUTH_MODE` at `jwt` or `single-user`
 - [ ] Set appropriate resource limits for job execution
 - [ ] Review artifact storage permissions
 - [ ] Use a secrets manager for environment variables

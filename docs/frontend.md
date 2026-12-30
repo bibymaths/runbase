@@ -1,6 +1,6 @@
 # Frontend
 
-The Runbase frontend is a Next.js 15 application using the App Router, TypeScript, Tailwind CSS, and TanStack libraries for data fetching and tables.
+The Runbase frontend is a Next.js 16 application (React 19) using the App Router, TypeScript, Tailwind CSS, and TanStack libraries for data fetching and tables.
 
 ---
 
@@ -194,10 +194,8 @@ The root layout (`app/layout.tsx`) provides:
 ## Build and development
 
 ```bash
-cd apps/web
-
-# Install dependencies
-npm install
+# From the repository root (npm workspaces: packages/ui and apps/web)
+npm ci
 
 # Set API URL
 

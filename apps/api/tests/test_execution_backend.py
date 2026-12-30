@@ -290,36 +290,24 @@ class TestBatchWorker:
 
 
 class TestSchedulerInterface:
+    def _minimal(self):
+        from app.schedulers.base import BaseScheduler
+
+        class Minimal(BaseScheduler):
+            def enqueue(self, job_id: str) -> None: ...
+            def poll(self) -> None: ...
+            def heartbeat(self) -> dict:
+                return {}
+
+        return Minimal()
+
     def test_base_cancel_is_noop(self) -> None:
         """BaseScheduler.cancel is a no-op by default."""
-
-        # Can't instantiate ABC directly, test via SlurmAdapter
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://")
-        adapter.cancel("test-123")  # Should not raise
+        self._minimal().cancel("test-123")
 
     def test_base_status_returns_none(self) -> None:
         """BaseScheduler.status returns None by default."""
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://")
-        result = adapter.status("test-123")
-        assert result is None
-
-    def test_slurm_cancel(self) -> None:
-        """SlurmAdapter.cancel logs the scancel command."""
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://")
-        adapter.cancel("job-abc")  # Should not raise
-
-    def test_slurm_status(self) -> None:
-        """SlurmAdapter.status returns None (stub)."""
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://")
-        assert adapter.status("job-abc") is None
+        assert self._minimal().status("test-123") is None
 
 
 # ── Auto-retry ──────────────────────────────────────────────────────────────

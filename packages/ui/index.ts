@@ -4,11 +4,9 @@
  * Re-exports every public component and utility so consumers can import
  * from a single entry point.
  *
- * When this package is published or wired into a workspace, it can be consumed as:
+ * An npm workspace package that apps/web depends on:
  *
  *   import { Button, Card, CardHeader, theme } from "@runbase/ui";
- *
- * Until then, import directly from the file path relative to your project.
  */
 
 export { Button } from "./components/button";

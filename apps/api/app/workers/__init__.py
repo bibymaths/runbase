@@ -1,6 +1,7 @@
 """Runbase worker entry point.
 
-Creates a local scheduler and runs a continuous poll loop.
+Creates the scheduler that SCHEDULER names (local or slurm) and runs a
+continuous poll loop; --batch runs the pending jobs locally once and exits.
 Can be invoked as::
 
     python -m app.workers
@@ -33,6 +34,15 @@ def _handle_signal(signum: int, frame: object) -> None:
     logger.info("Shutdown signal received (signal %d).", signum)
 
 
+def build_scheduler(db_url: str, max_workers: int):
+    """The scheduler that SCHEDULER names: local (thread pool) or slurm."""
+    if settings.scheduler == "slurm":
+        from app.schedulers.slurm_adapter import SlurmAdapter
+
+        return SlurmAdapter(db_url)
+    return LocalScheduler(db_url=db_url, max_workers=max_workers)
+
+
 def run_worker(
     poll_interval: float | None = None,
     max_workers: int | None = None,
@@ -57,7 +67,7 @@ def run_worker(
     signal.signal(signal.SIGTERM, _handle_signal)
 
     db_url = settings.database_url
-    scheduler = LocalScheduler(db_url=db_url, max_workers=max_workers)
+    scheduler = build_scheduler(db_url, max_workers)
 
     logger.info(
         "Runbase worker started (poll_interval=%.1fs, max_workers=%d).",

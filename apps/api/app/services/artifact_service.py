@@ -4,25 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import mimetypes
-import shutil
 from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.errors import NotFoundError, StorageError
+from app.core.errors import StorageError
 from app.models.artifact import Artifact
-
-
-def _storage_root() -> Path:
-    return Path(settings.artifact_storage_root)
-
-
-def _artifacts_dir() -> Path:
-    d = _storage_root() / "artifacts"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+from app.storage import get_storage
 
 
 def _compute_sha256(file_path: Path) -> str:
@@ -46,10 +36,10 @@ def register_artifact(
     logical_name: str,
     is_primary: bool = False,
 ) -> Artifact:
-    """Copy a file into managed storage and create a DB record.
+    """Copy a file into the configured storage and create a DB record.
 
-    Computes sha256 and file size from the source file, copies it
-    under ``artifact_storage_root/artifacts/<uuid>/<filename>``,
+    Computes sha256 and file size from the source file, stores it under the
+    key ``artifacts/<uuid>/<filename>`` (local files or S3, STORAGE_BACKEND),
     and returns the newly created Artifact row.
     """
     src = Path(file_path)
@@ -62,24 +52,19 @@ def register_artifact(
 
     # Storage layout: artifacts/<artifact_uuid>/<original_filename>
     artifact_id = str(uuid4())
-    dest_dir = _artifacts_dir() / artifact_id
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest_file = dest_dir / src.name
-
-    try:
-        shutil.copy2(str(src), str(dest_file))
-    except OSError as exc:
-        raise StorageError(f"Failed to copy artifact: {exc}") from exc
-
-    # storage_key is the path relative to artifact_storage_root
     storage_key = f"artifacts/{artifact_id}/{src.name}"
+    try:
+        with open(src, "rb") as fh:
+            get_storage().put(storage_key, fh)
+    except (OSError, ValueError) as exc:
+        raise StorageError(f"Failed to store artifact: {exc}") from exc
 
     artifact = Artifact(
         id=artifact_id,
         job_id=job_id,
         category=category,
         logical_name=logical_name,
-        storage_backend="local",
+        storage_backend=settings.storage_backend,
         storage_key=storage_key,
         file_name=src.name,
         mime_type=mime_type,
@@ -101,11 +86,3 @@ def get_artifact(db: Session, artifact_id: str) -> Artifact | None:
 def list_job_artifacts(db: Session, job_id: str) -> list[Artifact]:
     """Return all artifacts belonging to a job."""
     return db.query(Artifact).filter(Artifact.job_id == job_id).order_by(Artifact.created_at).all()
-
-
-def get_artifact_path(artifact: Artifact) -> str:
-    """Resolve the full filesystem path for an artifact's stored file."""
-    if not artifact.storage_key:
-        raise NotFoundError("Artifact has no storage key.")
-    full_path = _storage_root() / artifact.storage_key
-    return str(full_path)

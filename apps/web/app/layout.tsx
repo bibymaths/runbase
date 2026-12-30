@@ -3,6 +3,7 @@ import Link from "next/link";
 import "./globals.css";
 import { Providers } from "./providers";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { LogoutButton } from "@/components/ui/logout-button";
 import { ParticlesConditional } from "@/components/ui/particles-conditional";
 import { projectName } from "@/lib/project";
 
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 ))}
               </nav>
               <ThemeToggle />
+              <LogoutButton />
             </div>
           </header>
           <main className="relative z-10 mx-auto max-w-7xl px-8 py-12">{children}</main>

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.api.deps import Principal, require_admin, require_user
 from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.tool import Tool, ToolVersion
@@ -20,9 +21,10 @@ from app.schemas.tool import (
     ToolVersionCreate,
     ToolVersionRead,
 )
-from app.services import tool_service
+from app.services import audit_service, tool_service
 
-router = APIRouter(prefix="/tools", tags=["tools"])
+# Reading needs a login; registering and changing tools needs an admin.
+router = APIRouter(prefix="/tools", tags=["tools"], dependencies=[Depends(require_user)])
 
 
 @router.get(
@@ -95,12 +97,15 @@ def list_tool_versions(slug: str, db: Session = Depends(get_db)) -> list[ToolVer
     summary="Register a tool",
     responses={409: {"description": "Slug already exists"}},
 )
-def create_tool(body: ToolCreate, db: Session = Depends(get_db)) -> ToolRead:
+def create_tool(
+    body: ToolCreate, db: Session = Depends(get_db), user: Principal = Depends(require_admin)
+) -> ToolRead:
     """Register a new tool. The slug must be globally unique."""
     try:
         tool = tool_service.create_tool(db, body)
     except AppError:
         raise
+    audit_service.record(db, user, "tool.create", "tool", tool.slug)
     return ToolRead.model_validate(tool)
 
 
@@ -110,12 +115,20 @@ def create_tool(body: ToolCreate, db: Session = Depends(get_db)) -> ToolRead:
     summary="Update a tool",
     responses={404: {"description": "Tool not found"}},
 )
-def update_tool(slug: str, body: ToolUpdate, db: Session = Depends(get_db)) -> ToolRead:
+def update_tool(
+    slug: str,
+    body: ToolUpdate,
+    db: Session = Depends(get_db),
+    user: Principal = Depends(require_admin),
+) -> ToolRead:
     """Apply partial updates to an existing tool record."""
     try:
         tool = tool_service.update_tool(db, slug, body)
     except AppError:
         raise
+    audit_service.record(
+        db, user, "tool.update", "tool", slug, {"fields": sorted(body.model_fields_set)}
+    )
     return ToolRead.model_validate(tool)
 
 
@@ -125,7 +138,9 @@ def update_tool(slug: str, body: ToolUpdate, db: Session = Depends(get_db)) -> T
     summary="Deactivate a tool",
     responses={404: {"description": "Tool not found"}},
 )
-def delete_tool(slug: str, db: Session = Depends(get_db)) -> SuccessResponse:
+def delete_tool(
+    slug: str, db: Session = Depends(get_db), user: Principal = Depends(require_admin)
+) -> SuccessResponse:
     """Soft-delete a tool by marking it inactive.
 
     The tool record is retained for historical job references.
@@ -135,6 +150,7 @@ def delete_tool(slug: str, db: Session = Depends(get_db)) -> SuccessResponse:
         tool_service.delete_tool(db, slug)
     except AppError:
         raise
+    audit_service.record(db, user, "tool.deactivate", "tool", slug)
     return SuccessResponse(message=f"Tool '{slug}' deactivated.")
 
 
@@ -149,6 +165,7 @@ def create_tool_version(
     slug: str,
     body: ToolVersionCreate,
     db: Session = Depends(get_db),
+    user: Principal = Depends(require_admin),
 ) -> ToolVersionRead:
     """Register a new version entry for an existing tool."""
     tool = tool_service.get_tool_by_slug(db, slug)
@@ -158,4 +175,7 @@ def create_tool_version(
         version = tool_service.create_tool_version(db, tool.id, body.model_dump())
     except AppError:
         raise
+    audit_service.record(
+        db, user, "tool.version.create", "tool", slug, {"version": body.version_label}
+    )
     return ToolVersionRead.model_validate(version)

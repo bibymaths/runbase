@@ -123,7 +123,7 @@ export function useIncrementalLogs(publicId: string, jobStatus: string | undefin
       cancelled = true;
       clearInterval(interval);
     };
-  }, [publicId]); // eslint-disable-line react-hooks/exhaustive-deps -- jobStatus tracked via ref
+  }, [publicId]); // jobStatus is tracked via a ref
 
   return { logs, isLoading };
 }

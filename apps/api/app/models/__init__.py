@@ -1,4 +1,5 @@
 from .artifact import Artifact  # noqa: F401
+from .audit import AuditLog  # noqa: F401
 from .base import Base  # noqa: F401
 from .job import Job, JobEvent, JobInput, JobLog, JobResult  # noqa: F401
 from .settings import AppSetting, UserPreference  # noqa: F401
@@ -18,4 +19,5 @@ __all__ = [
     "Artifact",
     "AppSetting",
     "UserPreference",
+    "AuditLog",
 ]

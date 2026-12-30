@@ -229,4 +229,32 @@ CREATE INDEX ix_user_preferences_user_id ON user_preferences (user_id);
 
 INSERT INTO alembic_version (version_num) VALUES ('0001_baseline') RETURNING alembic_version.version_num;
 
+-- Running upgrade 0001_baseline -> 0002_audit_log
+
+CREATE TABLE audit_logs (
+    id VARCHAR(36) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    user_email VARCHAR(320) NOT NULL,
+    user_role VARCHAR(10) NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    entity_type VARCHAR(50),
+    entity_id VARCHAR(200),
+    detail_json JSONB,
+    PRIMARY KEY (id)
+);
+
+CREATE INDEX ix_audit_logs_created_at ON audit_logs (created_at);
+
+CREATE INDEX ix_audit_logs_user_email ON audit_logs (user_email);
+
+CREATE INDEX ix_audit_logs_action ON audit_logs (action);
+
+UPDATE alembic_version SET version_num='0002_audit_log' WHERE alembic_version.version_num = '0001_baseline';
+
+-- Running upgrade 0002_audit_log -> 0003_scheduler_job_id
+
+ALTER TABLE jobs ADD COLUMN scheduler_job_id VARCHAR(100);
+
+UPDATE alembic_version SET version_num='0003_scheduler_job_id' WHERE alembic_version.version_num = '0002_audit_log';
+
 COMMIT;

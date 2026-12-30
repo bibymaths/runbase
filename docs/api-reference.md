@@ -8,14 +8,47 @@ The Runbase API is a REST service built with FastAPI. All endpoints return JSON.
 
 ## Authentication
 
-!!! note
-    Authentication is implemented as a stub. JWT-based auth endpoints exist but are not enforced on most routes in the current version.
+Every endpoint except `/health`, `/health/db` and `POST /auth/login` needs a
+login: send `Authorization: Bearer <token>`. `AUTH_MODE` chooses how
+([Deployment](deployment.md#authentication)).
+
+| Response | When |
+|---|---|
+| `401` | no token, or an expired one (log in again) |
+| `403` | an invalid token, an inactive user, or too low a role |
+
+Roles: **user** (reads; submits jobs; cancels or retries their own jobs;
+their own preferences) and **admin** (everything, including registering
+tools, deleting artifacts, `/admin/*` and user accounts). Every write is
+recorded in the `audit_logs` table with the user who made it.
+
+### `POST /auth/login`
+
+```json
+{"username": "ada@example.org", "password": "correct horse battery"}
+```
+
+`email` is accepted in place of `username`. **Response `200`**:
+`{"access_token": "…", "token_type": "bearer", "expires_in": 28800}`.
+Wrong password, unknown or inactive user: `401`.
+
+### `POST /auth/logout`
+
+Tokens are not stored: the client forgets its token.
+
+### `GET /auth/me`
+
+`{"id": "…", "email": "ada@example.org", "display_name": null, "role": "user", "auth_mode": "jwt"}`
+
+### Users (admin, `AUTH_MODE=jwt`)
 
 ```
-POST /auth/login      — Obtain JWT token
-POST /auth/logout     — Invalidate session
-GET  /auth/me         — Current user profile
+GET   /admin/users              — list users
+POST  /admin/users              — {"email", "password" (12+ characters), "role": "user"|"admin", "display_name"}
+PATCH /admin/users/{user_id}    — any of display_name, role, is_active, password
 ```
+
+In `single-user` and `none` mode they answer `409`: there are no accounts.
 
 ---
 

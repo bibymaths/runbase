@@ -172,13 +172,18 @@ function ArtifactPanel({ artifacts }: { artifacts: Artifact[] }) {
               {a.category ? ` · ${a.category}` : ""}
             </p>
           </div>
-          <a
-            href={api.artifactDownloadUrl(a.id)}
+          <button
+            type="button"
+            onClick={() =>
+              api
+                .downloadArtifact(a.id, a.file_name ?? a.logical_name ?? "download")
+                .catch((err: Error) => toast.error(err.message))
+            }
             className="ml-4 shrink-0 inline-flex items-center gap-1.5 rounded-md bg-accent-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-600 transition-colors"
           >
             <Download className="h-3 w-3" />
             Download
-          </a>
+          </button>
         </div>
       ))}
     </div>

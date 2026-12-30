@@ -167,25 +167,80 @@ Schedulers are the bridge between the API and runners. They decide when and wher
 
 | Setting | Default | Description |
 |---|---|---|
-| `RUNNER_TYPE` | `local` | Reserved for future scheduler selection; currently ignored — the worker always creates a `LocalScheduler`. |
+| `SCHEDULER` | `local` | `local` (this thread pool) or `slurm` (below) |
+| `WORKER_CONCURRENCY` | `4` | Jobs run at the same time (`max_workers`) |
 | `BATCH_SIZE` | `10` | Max jobs to process when running in `--batch` mode; the continuous `poll()` always dispatches up to available thread-pool slots (`max_workers`). |
 | `MAX_RETRIES` | `3` | Retry budget per job |
 
-### SLURM adapter
+### SLURM scheduler
 
-`app/schedulers/slurm_adapter.py` — an adapter that generates SLURM `sbatch`, `squeue`, and `scancel` commands.
+`app/schedulers/slurm_adapter.py` runs jobs on a SLURM cluster. Set
+`SCHEDULER=slurm` and start the worker on a machine that can submit jobs (a
+login node): it needs `sbatch`, `squeue`, `sacct` and `scancel` on `PATH`, and
+`ARTIFACT_STORAGE_ROOT` on a filesystem that the compute nodes share. The
+compute nodes only run the tool's command; they need no database access.
 
-!!! warning
-    The SLURM adapter is a development-mode stub. It logs the commands that would be executed but does not invoke SLURM binaries. Replace logging with actual subprocess calls for production HPC deployment.
+Each poll of the worker:
 
-**Stub methods:**
+1. **Submits** every pending job: it prepares the job's working folder,
+   renders the command, writes `.slurm/job.sbatch` there and runs
+   `sbatch --parsable`. The SLURM job id is stored on the job
+   (`scheduler_job_id`) and the job becomes `queued`.
+2. **Cancels** in SLURM (`scancel`) every job cancelled through the API since
+   the last poll.
+3. **Updates states:** `squeue` for jobs SLURM still lists, `sacct` for the
+   ones that ended. A finished job gets `.slurm/stdout.txt` and `stderr.txt` as
+   its logs, its exit code, a result and, on success, its artifacts (the
+   tool's artifact rules; the `.slurm/` folder is never an artifact).
 
-| Method | Generated command |
+The batch script:
+
+```bash
+#!/bin/bash
+#SBATCH --job-name=runbase-<public id>
+#SBATCH --chdir=<working folder>
+#SBATCH --output=<working folder>/.slurm/stdout.txt
+#SBATCH --error=<working folder>/.slurm/stderr.txt
+#SBATCH --time=<minutes>          # and each option below that is set
+export TMPDIR=<working folder>/tmp
+mkdir -p "$TMPDIR"
+<the tool's command>
+```
+
+**Options.** `SLURM_PARTITION`, `SLURM_ACCOUNT`, `SLURM_QOS`, `SLURM_TIME`,
+`SLURM_MEM` and `SLURM_CPUS_PER_TASK` apply to every job, and a tool's
+`resource_defaults_json` overrides them (`partition`, `account`, `qos`,
+`time`, `memory_mb`, `cpu`). The template sets none of them: each one left
+empty is left out of the script, so the cluster's own defaults apply. Fill
+in what your cluster needs. The time limit is the job's own timeout (in
+minutes, rounded up) unless `SLURM_TIME` or the tool sets one.
+
+**States.**
+
+| SLURM state | Job status |
 |---|---|
-| `enqueue(job_id)` | `sbatch --partition=... --account=... --qos=...` |
-| `poll()` | `squeue --format=...` |
-| `cancel(job_id)` | `scancel <slurm_job_id>` |
-| `heartbeat()` | Returns config metadata |
+| `PENDING`, `CONFIGURING`, `REQUEUED`, `RESIZING` | `queued` |
+| `RUNNING`, `COMPLETING`, `STAGE_OUT`, `SUSPENDED` | `running` |
+| `COMPLETED` | `succeeded` |
+| `FAILED`, `OUT_OF_MEMORY`, `NODE_FAIL`, `BOOT_FAIL`, `DEADLINE`, `PREEMPTED` | `failed` |
+| `TIMEOUT` | `timed_out` |
+| `CANCELLED` (also "CANCELLED by …") | `cancelled` |
+
+A job that ended between two polls still passes through `running`, so its
+start time is set. A state not in the table is logged and the job is left
+alone.
+
+**When SLURM cannot be reached** (a command is missing, times out, or reports
+that it cannot contact the controller), nothing changes: pending jobs stay
+pending, with one `slurm.unreachable` event on each, and submitted jobs keep
+their status; the next poll tries again. A submission SLURM refuses (an
+invalid account, say) fails the job with SLURM's message.
+
+`python -m app.workers --batch` always runs jobs locally.
+
+The tests (`tests/test_slurm.py`) use fake `sbatch`, `squeue`, `sacct` and
+`scancel` commands on `PATH`; the fake `sbatch` runs the script itself. No
+cluster is needed.
 
 ---
 

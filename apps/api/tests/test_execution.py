@@ -465,9 +465,10 @@ class TestArtifactService:
             artifacts = artifact_service.list_job_artifacts(db, job.id)
             assert len(artifacts) >= 1
 
-            # Resolve path
-            full_path = artifact_service.get_artifact_path(artifact)
-            assert Path(full_path).exists()
+            # It is in the configured storage
+            from app.storage import get_storage
+
+            assert get_storage().exists(artifact.storage_key)
         finally:
             db.close()
 
@@ -503,33 +504,6 @@ class TestLocalScheduler:
         assert hb["max_workers"] == 2
         assert hb["active_jobs"] == 0
         scheduler.shutdown(wait=False)
-
-
-# ── SLURM Adapter ──────────────────────────────────────────────────────────
-
-
-class TestSlurmAdapter:
-    def test_heartbeat(self) -> None:
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://", partition="gpu")
-        hb = adapter.heartbeat()
-        assert hb["scheduler"] == "slurm"
-        assert hb["partition"] == "gpu"
-        assert "stub" in hb["status"]
-
-    def test_enqueue_logs(self) -> None:
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://")
-        # Should not raise — just logs
-        adapter.enqueue("test-job-123")
-
-    def test_poll_logs(self) -> None:
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://")
-        adapter.poll()
 
 
 # ── API Route Integration ───────────────────────────────────────────────────

@@ -39,8 +39,7 @@ uv run ruff format --check .
 ### Frontend
 
 ```bash
-cd apps/web
-npm ci
+npm ci               # from the repository root (npm workspaces)
 npm run lint         # ESLint
 npm run typecheck    # TypeScript type checking
 npm run build        # production build
@@ -54,6 +53,7 @@ npm run build        # production build
 |---|---|
 | API – ruff | `ruff check` and `ruff format --check` |
 | API – py3.12/3.14 on sqlite/postgres | the test suite, four combinations; PostgreSQL 16 as a service container |
+| API – storage on an S3 endpoint | `tests/test_storage.py` against moto's S3 server over HTTP |
 | Web | `npm ci`, lint, type check, build (Node.js 22) |
 | Docs | `zensical build --strict` |
 | Shell scripts | `shellcheck` on the example tools' install scripts |
@@ -173,7 +173,7 @@ mypy 1.10.0 is included in dev dependencies but not yet enforced in CI.
 ### Frontend (ESLint)
 
 ```bash
-cd apps/web
+# from the repository root
 npm run lint
 ```
 

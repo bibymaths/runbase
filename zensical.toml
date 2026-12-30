@@ -29,6 +29,7 @@ nav = [
     { "API reference" = "api-reference.md" },
     { "Testing" = "testing.md" },
     { "Contributing" = "contributing.md" },
+    { "Conventions" = "conventions.md" },
   ] },
 ]
 

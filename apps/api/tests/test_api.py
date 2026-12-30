@@ -20,9 +20,13 @@ class TestHealth:
 
 class TestAuth:
     def test_login(self, client: TestClient) -> None:
-        r = client.post("/auth/login", json={"email": "a@b.com", "password": "x"})
+        from tests.conftest import TEST_ADMIN, TEST_PASSWORD
+
+        r = client.post("/auth/login", json={"email": TEST_ADMIN, "password": TEST_PASSWORD})
         assert r.status_code == 200
         assert "access_token" in r.json()
+        bad = client.post("/auth/login", json={"email": "a@b.com", "password": "x"})
+        assert bad.status_code == 401
 
     def test_logout(self, client: TestClient) -> None:
         r = client.post("/auth/logout")
@@ -31,7 +35,7 @@ class TestAuth:
     def test_me(self, client: TestClient) -> None:
         r = client.get("/auth/me")
         assert r.status_code == 200
-        assert r.json()["email"] == "dev@example.org"
+        assert r.json()["email"] == "admin@example.org"
 
 
 class TestTools:

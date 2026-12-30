@@ -38,3 +38,24 @@ def test_postgres_driver_is_optional():
     project = tomllib.loads((API_DIR / "pyproject.toml").read_text())["project"]
     assert not any(d.startswith("psycopg") for d in project["dependencies"])
     assert any(d.startswith("psycopg") for d in project["optional-dependencies"]["postgres"])
+
+
+def test_npm_workspaces_with_one_lock_file():
+    """packages/ui is a workspace the web app uses, with one root lock (#30)."""
+    root = json.loads((REPO_DIR / "package.json").read_text())
+    assert root["workspaces"] == ["packages/ui", "apps/web"]
+    assert root["engines"]["node"] == ">=20"
+    assert (REPO_DIR / "package-lock.json").is_file()
+    assert not (REPO_DIR / "apps" / "web" / "package-lock.json").exists()
+    ui = json.loads((REPO_DIR / "packages" / "ui" / "package.json").read_text())
+    web = json.loads((REPO_DIR / "apps" / "web" / "package.json").read_text())
+    assert ui["name"] in web["dependencies"]
+
+
+def test_the_web_app_imports_the_shared_ui_package():
+    ui_name = json.loads((REPO_DIR / "packages" / "ui" / "package.json").read_text())["name"]
+    sources = (REPO_DIR / "apps" / "web").rglob("*.tsx")
+    users = [
+        p for p in sources if "node_modules" not in p.parts and f'from "{ui_name}"' in p.read_text()
+    ]
+    assert users, f"nothing in apps/web imports {ui_name}"

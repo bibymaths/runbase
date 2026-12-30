@@ -1,0 +1,8 @@
+# Reviewers requested for every pull request.  scripts/init_project.py sets the
+# new project's owner here.
+* @bibymaths
+
+# CI, rulesets and deployment: changes here affect every merge and every
+# deployment, so the owner reviews them explicitly.
+/.github/ @bibymaths
+/infra/ @bibymaths
