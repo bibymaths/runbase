@@ -320,4 +320,10 @@ ALTER TABLE tools ADD CONSTRAINT ck_tools_install_mode CHECK (install_mode IN ('
 
 UPDATE alembic_version SET version_num='0007_generic_runtimes' WHERE alembic_version.version_num = '0006_job_dependencies';
 
+-- Running upgrade 0007_generic_runtimes -> 0008_tool_interpreter
+
+ALTER TABLE tools ADD COLUMN interpreter VARCHAR(40);
+
+UPDATE alembic_version SET version_num='0008_tool_interpreter' WHERE alembic_version.version_num = '0007_generic_runtimes';
+
 COMMIT;

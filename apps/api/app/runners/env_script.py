@@ -1,4 +1,4 @@
-"""env-script runner: a Python script run inside a pixi or uv project's environment.
+"""env-script runner: a script run inside a pixi or uv project's environment.
 
 Many tools are Python libraries rather than executables: their environment is
 a project with a lock file. A tool with ``install_mode="env-script"`` names
@@ -8,10 +8,12 @@ a project with a lock file. A tool with ``install_mode="env-script"`` names
   ``pyproject.toml`` (uv), and its lock file (``pixi.lock`` or ``uv.lock``);
 * ``entrypoint``: the script, relative to the project folder;
 * ``package_name``: for pixi, the environment (``pixi run -e``); default
-  ``default``.
+  ``default``;
+* ``interpreter``: what runs the script: ``python`` (the default), or, in a
+  pixi project that holds R or Julia, ``Rscript`` or ``julia``.
 
 The command is ``pixi run --manifest-path <project>/pixi.toml --frozen -e <env>
-python <script>`` or ``uv run --project <project> --frozen python <script>``,
+<interpreter> <script>`` or ``uv run --project <project> --frozen python <script>``,
 followed by the job's arguments: the tool's command template when it has one,
 or else each input as ``--name value``. ``--frozen`` runs exactly what the
 lock file pins, and every job records the lock file's SHA-256 (a
@@ -83,6 +85,7 @@ class EnvScriptRunner(LocalRunner):
         project, manager, lock = cls._project(tool)
         return {
             "manager": manager,
+            "interpreter": tool.interpreter or "python",
             "environment": (tool.package_name or "default") if manager == "pixi" else None,
             "project": str(project),
             "lock_file": lock.name,
@@ -111,6 +114,10 @@ class EnvScriptRunner(LocalRunner):
                 env,
             ]
         else:
+            if (tool.interpreter or "python") != "python":
+                raise EnvScriptError(
+                    f"uv projects run python only; use a pixi project for {tool.interpreter}."
+                )
             prefix = ["uv", "run", "--project", str(project), "--frozen"]
         inputs = dict(job_input.input_json) if job_input and job_input.input_json else {}
         if tool.default_command_template:
@@ -119,4 +126,4 @@ class EnvScriptRunner(LocalRunner):
             )
         else:
             args = self._options(inputs)
-        return [*prefix, "python", str(script), *args]
+        return [*prefix, tool.interpreter or "python", str(script), *args]

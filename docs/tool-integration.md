@@ -12,7 +12,7 @@ Runbase runs tools in any language. `runtime_type` is a label for the tool's lan
 | `python` | `pypi` | `PythonPypiRunner` | Python tool available on PyPI |
 | `cpp` | `submodule` | `CppSubmoduleRunner` | C++ tool built from source via git submodule |
 | `cpp` | `binary` | `CppBinaryRunner` | Pre-compiled C++ binary |
-| `python` | `env-script` | `EnvScriptRunner` | A script run inside a pixi or uv project's environment |
+| any | `env-script` | `EnvScriptRunner` | A Python, R or Julia script run inside a pixi or uv project's environment |
 | any | `executable` | `ExecutableRunner` | A program in any language: Rust, Go, Fortran, C, a script with a shebang |
 
 The worker picks the runner from this table for each job; see
@@ -36,7 +36,7 @@ runner's failed set-up (a failed install or build). See
 
 ## Scripts in a pixi or uv environment (`env-script`)
 
-Many tools are Python libraries rather than executables: a script calls them,
+Many tools are Python, R or Julia libraries rather than executables: a script calls them,
 inside a project whose lock file pins every package. An `env-script` tool
 names:
 
@@ -45,12 +45,13 @@ names:
 | `source_reference` | the project folder (absolute, or relative to the repository root), with `pixi.toml` and `pixi.lock`, or `pyproject.toml` and `uv.lock` |
 | `entrypoint` | the script, relative to the project folder |
 | `package_name` | pixi only: the environment (`pixi run -e`); default `default` |
+| `interpreter` | what runs the script: `python` (the default), `Rscript` or `julia`; uv projects run `python` only |
 | `default_command_template` | optional: the script's arguments, with `${name}` and `${workdir}` |
 
 The job runs, in its working folder:
 
 ```bash
-pixi run --manifest-path <project>/pixi.toml --frozen -e <environment> python <script> <arguments>
+pixi run --manifest-path <project>/pixi.toml --frozen -e <environment> <interpreter> <script> <arguments>
 uv run --project <project> --frozen python <script> <arguments>
 ```
 
@@ -66,6 +67,25 @@ A project made from this template could, for example, run a phoskintime-models
 `Study` script this way: a pixi or uv project that depends on
 phoskintime-models, and a script that builds and runs the study from the
 job's inputs. That project and script live in the instance, not here.
+
+### R and Julia in a pixi environment
+
+pixi environments can hold R or Julia and their packages from conda-forge
+(`r-base`, `r-data.table`, `julia`, ...), locked in `pixi.lock` like Python's.
+Set the tool's language and interpreter:
+
+```json
+"runtime_type": "r",
+"install_mode": "env-script",
+"source_reference": "tools/my-r-tool",
+"entrypoint": "summarise.R",
+"interpreter": "Rscript"
+```
+
+The job runs `pixi run ... --frozen -e default Rscript summarise.R --values 2,4`
+and records the `pixi.lock` hash and the interpreter. For R projects locked
+with renv, or Julia projects with a `Manifest.toml`, see their own install
+modes.
 
 See `tools/examples/python-env-script/` for a worked example.
 

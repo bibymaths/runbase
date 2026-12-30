@@ -67,6 +67,8 @@ def get_runner(runtime_type: str, install_mode: str) -> BaseRunner:
 # Install modes that work for any language (runtime_type is only a label).
 _ANY_LANGUAGE: dict[str, type[BaseRunner]] = {
     "executable": ExecutableRunner,
+    # pixi environments hold R and Julia as well as Python (interpreter).
+    "env-script": EnvScriptRunner,
 }
 
 

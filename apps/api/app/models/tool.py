@@ -33,6 +33,8 @@ class Tool(Base):
     source_reference: Mapped[str | None] = mapped_column(Text)
     package_name: Mapped[str | None] = mapped_column(String(200))
     executable_path: Mapped[str | None] = mapped_column(Text)
+    # env-script: python (default), Rscript or julia.
+    interpreter: Mapped[str | None] = mapped_column(String(40))
     entrypoint: Mapped[str | None] = mapped_column(Text)
     version: Mapped[str | None] = mapped_column(String(50))
     default_command_template: Mapped[str | None] = mapped_column(Text)

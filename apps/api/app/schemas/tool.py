@@ -12,6 +12,9 @@ from app.core.enums import InstallMode
 # A language label: lower case, digits and + . _ -, up to 20 characters.
 RUNTIME_PATTERN = r"^[a-z][a-z0-9+._-]{0,19}$"
 
+# What env-script can run the entrypoint with (#62).
+Interpreter = Literal["python", "Rscript", "julia"]
+
 
 class ToolRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -29,6 +32,10 @@ class ToolRead(BaseModel):
     )
     package_name: str | None = Field(None, description="PyPI package name or binary package name.")
     executable_path: str | None = Field(None, description="Absolute path to the compiled binary.")
+    interpreter: str | None = Field(
+        None,
+        description="env-script: the program that runs the entrypoint (python, Rscript, julia).",
+    )
     entrypoint: str | None = Field(
         None, description="Python dotted module path (e.g. 'mymod.cli:main')."
     )
@@ -110,6 +117,13 @@ class ToolCreate(BaseModel):
     source_reference: str | None = None
     package_name: str | None = None
     executable_path: str | None = None
+    interpreter: Interpreter | None = Field(
+        None,
+        description=(
+            "env-script: the program that runs the entrypoint inside the environment: python "
+            "(the default), Rscript or julia. uv projects run python only."
+        ),
+    )
     entrypoint: str | None = None
     version: str | None = Field(None, max_length=50)
     default_command_template: str | None = None

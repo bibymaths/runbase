@@ -152,6 +152,7 @@ def test_the_lock_file_is_hashed(uv_project):
     digest = hashlib.sha256((uv_project / "uv.lock").read_bytes()).hexdigest()
     assert info == {
         "manager": "uv",
+        "interpreter": "python",
         "environment": None,
         "project": str(uv_project),
         "lock_file": "uv.lock",
@@ -282,3 +283,96 @@ def test_the_example_registration_runs_from_the_repository():
     data = json.loads((EXAMPLE / "tool.json").read_text())
     tool = _tool(Path(data["source_reference"]), entrypoint=data["entrypoint"])
     assert EnvScriptRunner.environment(tool)["lock_file"] == "uv.lock"
+
+
+# ── Interpreters (#62) ──────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("interpreter", ["Rscript", "julia", "python"])
+def test_pixi_runs_the_tools_interpreter(pixi_project, tmp_path, interpreter):
+    tool = _tool(pixi_project, env="analysis")
+    tool.interpreter = interpreter
+    cmd = EnvScriptRunner().render_command(tool, _input({"values": "1"}), tmp_path)
+    assert cmd[cmd.index("analysis") + 1] == interpreter
+    assert EnvScriptRunner.environment(tool)["interpreter"] == interpreter
+
+
+def test_uv_runs_python_only(uv_project, tmp_path):
+    tool = _tool(uv_project)
+    tool.interpreter = "Rscript"
+    with pytest.raises(EnvScriptError, match="uv projects run python"):
+        EnvScriptRunner().render_command(tool, _input({}), tmp_path)
+
+
+def test_an_unknown_interpreter_is_refused_on_registration(client):
+    r = client.post(
+        "/tools",
+        json={
+            "slug": "interp-perl",
+            "name": "I",
+            "runtime_type": "r",
+            "install_mode": "env-script",
+            "interpreter": "perl",
+        },
+    )
+    assert r.status_code == 422
+
+
+def test_a_pixi_r_script_runs_through_the_worker(worker_db, pixi_project, tmp_path, monkeypatch):
+    """pixi with interpreter Rscript: the fake pixi runs the R script with real R if it
+    is installed, else checks the arguments only."""
+    import shutil as sh
+
+    (pixi_project / "summarise.R").write_text(
+        "args <- commandArgs(trailingOnly = TRUE)\n"
+        'values <- as.numeric(strsplit(args[which(args == "--values") + 1], ",")[[1]])\n'
+        'writeLines(sprintf(\'{"mean": %s}\', mean(values)), "summary.json")\n'
+        'cat("mean", mean(values), "\\n")\n'
+    )
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "pixi-calls.json"
+    rscript = sh.which("Rscript")
+    (bin_dir / "pixi").write_text(
+        f"#!{sys.executable}\n"
+        "import json, subprocess, sys\n"
+        f"open({str(calls)!r}, 'w').write(json.dumps(sys.argv[1:]))\n"
+        "i = sys.argv.index('analysis') + 1\n"
+        f"rscript = {rscript!r}\n"
+        "if rscript:\n"
+        "    sys.exit(subprocess.run([rscript, *sys.argv[i + 1:]]).returncode)\n"
+        "open('summary.json', 'w').write('{\"mean\": 3}')\n"
+    )
+    (bin_dir / "pixi").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
+    from app.workers import run_batch
+
+    with Session(worker_db) as db:
+        tool_service.create_tool(
+            db,
+            ToolCreate(
+                slug="r-mean",
+                name="R mean",
+                runtime_type="r",
+                install_mode="env-script",
+                source_reference=str(pixi_project),
+                entrypoint="summarise.R",
+                package_name="analysis",
+                interpreter="Rscript",
+                artifact_rules_json={"patterns": ["*.json"]},
+            ),
+        )
+        job_id = job_service.submit_job(db, "r-mean", input_json={"values": "2,4"}).id
+    run_batch(batch_size=1, max_workers=1)
+    with Session(worker_db) as db:
+        job = db.get(Job, job_id)
+        assert job.status == "succeeded", job.failure_reason
+        summary = Path(job.working_directory) / "summary.json"
+        assert json.loads(summary.read_text())["mean"] == 3
+    assert json.loads(calls.read_text())[5:7] == ["analysis", "Rscript"]
+
+
+@pytest.mark.parametrize("label", ["r", "julia", "python"])
+def test_env_script_works_for_any_language_label(label):
+    tool = Tool(runtime_type=label, install_mode="env-script")
+    assert type(runner_for(tool)) is EnvScriptRunner
