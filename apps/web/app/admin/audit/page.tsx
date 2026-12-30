@@ -31,10 +31,15 @@ export default function AdminAuditPage() {
           Every write made through the API or the command line, newest first.
         </p>
         <div className="flex flex-wrap gap-3">
-          <input className={`${inputClass} w-56`} placeholder="Action, e.g. job.submit"
-            value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }} />
-          <input className={`${inputClass} w-56`} placeholder="User email"
-            value={user} onChange={(e) => { setUser(e.target.value); setPage(1); }} />
+          <div className="w-full sm:w-64">
+            <input className={inputClass} placeholder="Action, e.g. job.submit"
+              aria-label="Filter by action"
+              value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }} />
+          </div>
+          <div className="w-full sm:w-64">
+            <input className={inputClass} placeholder="User email" aria-label="Filter by user"
+              value={user} onChange={(e) => { setUser(e.target.value); setPage(1); }} />
+          </div>
         </div>
         {isLoading ? (
           <Skeleton className="h-40 w-full" />

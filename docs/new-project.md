@@ -23,6 +23,9 @@ default accent colour (`--accent-color`), and removes the template-only files.
 `--dry-run` shows the changes first; `--help` lists every option. It needs
 only Python 3.11 or newer, and refuses to run with uncommitted changes.
 
+The screenshots in `docs/assets/screenshots/` show the template's name; the
+init script cannot rewrite images, so take your own once your project runs.
+
 ## 3. Configure
 
 ```bash
@@ -133,6 +136,12 @@ Then `GET /jobs/<public_id>` shows `succeeded`, `GET /jobs/<public_id>/logs`
 its output and `GET /jobs/<public_id>/artifacts` the kept files, which
 `GET /artifacts/<id>/download` returns. The web app shows the same under
 **Jobs**.
+
+The dashboard then shows the job; its page, the output as it arrives:
+
+![The dashboard: what is waiting and running, the success rate over 14 days, jobs per day by status and run times by tool](assets/screenshots/dashboard.png)
+
+![A finished job's page: its times, exit code and runner, and its log, "epsilon: n=2 mean=6.000"](assets/screenshots/job.png)
 
 ## 7. Deploy
 

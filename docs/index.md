@@ -2,6 +2,8 @@
 
 **A modular computation-job platform for scientific algorithms.**
 
+![The landing page: "Run your tools as tracked jobs", with one job drawn as a step trace from submitted to succeeded](assets/screenshots/landing.png)
+
 Runbase lets you register external tools (Python scripts, PyPI packages, C++ binaries), submit jobs against them through a REST API, and track execution — logs, events, artifacts — from a clean web interface.
 
 ---

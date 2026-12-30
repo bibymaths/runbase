@@ -82,6 +82,8 @@ Register a tool by pasting its `tool.json` (`POST /tools`), and edit what
 `PATCH /tools/{slug}` changes: name, version, description, command template
 and input schema. Deactivate or reactivate a tool.
 
+![The admin tools page: a tool.json to paste and register, and the registered tools with Edit and Deactivate](assets/screenshots/admin-tools.png)
+
 ### `/admin/users` — Users
 
 `AUTH_MODE=jwt` only: create a user (email, a password of 12+ characters, a
@@ -92,6 +94,8 @@ deactivate themselves here.
 
 Every write, newest first (`GET /admin/audit-logs`), filtered by action or
 user, 50 a page.
+
+![The audit log: when, who and with which role, the action, the record, and the detail](assets/screenshots/audit-log.png)
 
 ### `/settings` — User settings
 

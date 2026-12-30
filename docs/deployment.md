@@ -145,6 +145,27 @@ behaviour as studybase:
 | `single-user` | one admin, `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` |
 | `none` | no login: requests from this machine only (loopback), as an admin | `admin`; refused in production |
 
+How the API answers a request:
+
+```mermaid
+flowchart TD
+    R[A request] --> P{"/health or /auth/login?"}
+    P -->|yes| OK[Answered]
+    P -->|no| M{AUTH_MODE}
+    M -->|none| L{From this machine?}
+    L -->|yes| ADM[As the local admin] --> ROLE
+    L -->|no| F403[403]
+    M -->|"jwt / single-user"| T{A Bearer token?}
+    T -->|no| F401[401]
+    T -->|expired| F401
+    T -->|invalid| F403
+    T -->|valid| U{"The user exists and is active?<br/>(jwt: role read from the database)"}
+    U -->|no| F403
+    U -->|yes| ROLE{The route's role?}
+    ROLE -->|too low| F403
+    ROLE -->|enough| OK2["Answered; a write adds an audit row"]
+```
+
 Passwords are hashed with scrypt from Python's standard library. In `jwt`
 mode, the first admin is created at start-up from `ADMIN_USERNAME` (an
 email) and `ADMIN_PASSWORD`; more users come from the web app's admin
@@ -252,6 +273,23 @@ Jobs' working folders always stay on the local filesystem, because runners
 need real files; a job's artifacts are copied into the storage when it
 succeeds. Downloads (`GET /artifacts/{id}/download`, with a login) stream from
 the storage, and deleting an artifact deletes its stored file too.
+
+Where a job's files live:
+
+```mermaid
+flowchart LR
+    subgraph Local["ARTIFACT_STORAGE_ROOT (always local)"]
+        WD["workdirs/&lt;job id&gt;/<br/>the job's working folder"]
+    end
+    subgraph Storage["STORAGE_BACKEND: local or s3"]
+        ART["artifacts/&lt;id&gt;/&lt;file&gt;"]
+        MAN["manifests/... (hooks may add files)"]
+    end
+    WD -->|"on success: files matching the artifact rules"| ART
+    ART -->|"GET /artifacts/{id}/download, with a login"| U[The user]
+    WD -.->|"RETENTION_WORKDIR_DAYS"| X1[deleted by python -m app.cleanup --apply]
+    ART -.->|"RETENTION_ARTIFACT_DAYS"| X2[deleted by python -m app.cleanup --apply]
+```
 
 ### Retention
 
