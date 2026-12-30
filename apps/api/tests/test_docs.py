@@ -61,3 +61,17 @@ def test_doc_links_point_at_pages_that_exist():
     for page in DOCS.rglob("*.md"):
         for target in re.findall(r"\]\(([^)#:]+\.md)(?:#[^)]*)?\)", page.read_text()):
             assert (page.parent / target).resolve().is_file(), (page.name, target)
+
+
+def test_conventions_page_names_paths_that_exist():
+    """docs/conventions.md (#44): every row done, every path it names real."""
+    page = (DOCS / "conventions.md").read_text()
+    rows = [line for line in page.splitlines() if line.startswith("| ") and "---" not in line]
+    body = rows[1:]  # the header row first
+    assert len(body) == 14
+    assert all(row.rstrip(" |").endswith("done") for row in body)
+    for row in body:
+        here = row.split("|")[3]  # the "Here" column: paths in this repository
+        for path in re.findall(r"`([\w./-]+)`", here):
+            if "/" in path or "." in path:
+                assert (REPO / path.rstrip("/")).exists(), path
