@@ -29,7 +29,11 @@ Landing page with hero section, module navigation cards, and CTA buttons linking
 
 ### `/dashboard` — Dashboard
 
-System overview with key metrics.
+The jobs at a glance, from `GET /jobs/stats`: what is waiting and running,
+the success rate and the number of finished jobs over 14 days, a chart of
+jobs per day stacked by status, and the median run time of each tool. The
+charts are SVG and CSS (`components/charts/job-charts.tsx`), coloured by the
+theme, so they follow dark mode; they refresh every 30 seconds.
 
 ### `/jobs` — Job list
 

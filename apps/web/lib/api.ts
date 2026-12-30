@@ -110,6 +110,7 @@ export const api = {
   logout: () => fetchApi<unknown>('/auth/logout', { method: 'POST' }),
   getMe: () => fetchApi<unknown>('/auth/me'),
   getHealth: () => fetchApi<unknown>('/health'),
+  getJobStats: (params?: Record<string, string>) => { const qs = params ? new URLSearchParams(params).toString() : ''; return fetchApi<unknown>(`/jobs/stats${qs ? '?' + qs : ''}`); },
   // Admin: tools, users and the audit log.
   getAllTools: () => fetchApi<unknown>('/tools?active_only=false&per_page=100'),
   createTool: (data: Record<string, unknown>) => fetchApi<unknown>('/tools', { method: 'POST', body: JSON.stringify(data) }),

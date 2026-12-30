@@ -250,6 +250,26 @@ List jobs with pagination, filtering, and sorting.
 }
 ```
 
+### `GET /jobs/stats`
+
+What the dashboard charts, for any logged-in user. `days` (1–366, default
+14, ending today in UTC) and `tool` (a slug) narrow it.
+
+```json
+{
+  "days": 14,
+  "per_day": [{"date": "2026-12-30", "counts": {"succeeded": 2, "failed": 1}}],
+  "finished": 5,
+  "success_rate": 0.6,
+  "by_tool": [{"slug": "hello", "name": "Hello", "jobs": 5, "succeeded": 3,
+               "median_seconds": 30.0, "mean_seconds": 32.0, "max_seconds": 60.0}],
+  "queue": {"pending": 1, "queued": 0, "running": 1}
+}
+```
+
+Counts are computed in the database; run times come from the latest 5000
+finished jobs of the window.
+
 ### `GET /jobs/{public_id}`
 
 Get full job detail.

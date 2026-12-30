@@ -30,7 +30,7 @@ from app.schemas.job import (
     JobSummary,
     StreamTypeFilter,
 )
-from app.services import audit_service, job_service, log_service
+from app.services import audit_service, job_service, log_service, stats_service
 
 # Every route needs a login; a user may cancel or retry only their own jobs.
 router = APIRouter(prefix="/jobs", tags=["jobs"], dependencies=[Depends(require_user)])
@@ -92,6 +92,22 @@ def list_jobs(
             total_pages=max(1, math.ceil(total / per_page)),
         ),
     )
+
+
+@router.get(
+    "/stats",
+    summary="Job statistics",
+    description=(
+        "For the dashboard: jobs per day by status, the success rate of finished jobs, "
+        "run times by tool (from the latest 5000 finished jobs) and the queue now."
+    ),
+)
+def get_job_stats(
+    days: int = Query(14, ge=1, le=366, description="Days, ending today (UTC)."),
+    tool: str | None = Query(None, description="Only this tool's jobs (its slug)."),
+    db: Session = Depends(get_db),
+) -> dict:
+    return stats_service.job_stats(db, days=days, tool_slug=tool)
 
 
 @router.post(
