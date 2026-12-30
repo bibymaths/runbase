@@ -40,7 +40,7 @@ def analyse(text: str, mode: str) -> dict:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="example_tool",
-        description="AlgoCell example tool – text analysis",
+        description="Runbase example tool – text analysis",
     )
     parser.add_argument(
         "--input", required=True, dest="input_file",

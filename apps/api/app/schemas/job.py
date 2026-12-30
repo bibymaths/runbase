@@ -72,7 +72,9 @@ class JobCreate(BaseModel):
         "api", description="Caller identifier: 'api', 'cli', 'scheduler'."
     )
     timeout_seconds: int | None = Field(
-        None, ge=1, le=86400, description="Hard wall-clock timeout in seconds."
+        None,
+        ge=1,
+        description="Hard wall-clock timeout in seconds; at most MAX_JOB_TIMEOUT.",
     )
 
 

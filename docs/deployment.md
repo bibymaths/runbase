@@ -1,6 +1,6 @@
 # Deployment
 
-AlgoCell runs on a single machine with no Docker and no root: the default
+Runbase runs on a single machine with no Docker and no root: the default
 database is a SQLite file, so Python, [uv](https://docs.astral.sh/uv/) and
 Node.js are all it needs. PostgreSQL is fully supported through
 `DATABASE_URL`, and Docker is optional.
@@ -29,7 +29,7 @@ server:
 ```bash
 cd apps/api
 uv sync --extra dev --extra postgres
-export DATABASE_URL=postgresql+psycopg://algocell:algocell@localhost:5432/algocell
+export DATABASE_URL=postgresql+psycopg://runbase_db:runbase_db@localhost:5432/runbase_db
 ```
 
 With Docker, `infra/docker-compose.yml` starts a PostgreSQL 16 server with
@@ -59,7 +59,6 @@ The API serves on [http://localhost:8000](http://localhost:8000) with interactiv
 ```bash
 cd apps/web
 npm install
-echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
 npm run dev
 ```
 
@@ -85,29 +84,39 @@ uv run python -m app.workers --batch --batch-size 20
 
 ## Environment variables
 
-All configuration is managed through environment variables. Copy `infra/.env.example` to `apps/api/.env` and adjust values as needed.
+Every setting comes from the environment or a `.env` file, and
+`infra/.env.example` documents each one (a test checks that it lists them
+all). Copy it to `infra/.env`, the one place for a deployment's settings: the
+API reads `infra/.env` and then `apps/api/.env` (which wins), and the web app
+reads `infra/.env` at build time. Real environment variables win over both.
 
 | Variable | Default | Description |
 |---|---|---|
+| `ENVIRONMENT` | `development` | `production` refuses to start while a required setting is missing, and names it |
+| `PROJECT_NAME` | `Runbase` | Name in the API docs and the web app |
+| `CONTACT_EMAIL` | empty | Contact in the API docs |
+| `ACCENT_COLOR` | `turquoise` | The web app's accent until a user picks one: `turquoise`, `violet`, `rose`, `amber`, `sky`, `emerald` |
 | `DATABASE_URL` | `sqlite:///./data/app.db` | SQLAlchemy URL: a SQLite file (relative to the working directory), or `postgresql+psycopg://user:password@host:5432/db` |
-| `APP_NAME` | `AlgoCell API` | Application name |
 | `AUTO_MIGRATE` | `true` | Apply the Alembic migrations when the API starts |
-| `DEBUG` | `false` | Enable debug mode |
-| `ARTIFACT_STORAGE_ROOT` | `storage_data` | Local directory for artifact files |
-| `MAX_JOB_TIMEOUT` | `86400` | Maximum allowed job timeout (seconds) |
-| `DEFAULT_JOB_TIMEOUT` | `3600` | Default job timeout (seconds) |
-| `RUNNER_TYPE` | `local` | Reserved for future scheduler backends; currently only the local worker is supported and this setting is not read at runtime. |
-| `MAX_RETRIES` | `3` | Maximum retry attempts per job |
-| `BATCH_SIZE` | `10` | Default batch size used when running workers in `--batch` mode (for example `python -m app.workers --batch`); not used by the continuous worker loop. |
-| `SEASHELLS_ENABLED` | `false` | Enable Seashells live terminal streaming |
+| `ARTIFACT_STORAGE_ROOT` | `storage_data` | Folder for job working directories, uploads and artifacts |
+| `DEFAULT_JOB_TIMEOUT` | `3600` | Timeout (s) of a job that names none |
+| `MAX_JOB_TIMEOUT` | `86400` | The most a job may ask for (s); larger requests get 422 |
+| `MAX_RETRIES` | `3` | How often a failed job may be retried |
+| `WORKER_CONCURRENCY` | `4` | Jobs the worker runs at the same time (default of `--workers`) |
+| `WORKER_POLL_INTERVAL` | `2.0` | Seconds between the worker's polls (default of `--poll-interval`) |
+| `BATCH_SIZE` | `10` | Jobs per run of `python -m app.workers --batch` |
+| `SEASHELLS_ENABLED` | `false` | Stream job output to a Seashells server |
 | `SEASHELLS_URL` | `https://seashells.io` | Seashells server URL |
-| `CORS_ORIGINS` | `["http://localhost:3000"]` | Allowed CORS origins (JSON array) |
+| `CORS_ORIGINS` | `http://localhost:3000` | Browser origins allowed to call the API, comma-separated; `*` and localhost are refused in production |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Where the browser reaches the API (web app, build time) |
+| `ENV_FILE` | `infra/.env` and `apps/api/.env` | Which `.env` files the API reads, separated by `:`; empty for none |
 
-Frontend configuration:
+### Production
 
-| Variable | Default | Description |
-|---|---|---|
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend API base URL |
+With `ENVIRONMENT=production`, the API checks its settings at start-up and
+refuses to start, naming each problem. Today it checks that `CORS_ORIGINS`
+names the web app's public origin (not `*`, not localhost); the
+authentication settings join the check with real logins (#27).
 
 ---
 
@@ -146,9 +155,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: algocell
-      POSTGRES_PASSWORD: algocell
-      POSTGRES_DB: algocell
+      POSTGRES_USER: runbase_db
+      POSTGRES_PASSWORD: runbase_db
+      POSTGRES_DB: runbase_db
     ports:
       - "5432:5432"
     volumes:

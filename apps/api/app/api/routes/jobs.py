@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.errors import AlgoCellError
+from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.artifact import Artifact
 from app.models.job import Job, JobEvent, JobInput, JobResult
@@ -107,7 +107,7 @@ def submit_job(body: JobCreate, db: Session = Depends(get_db)) -> JobRead:
             timeout_seconds=body.timeout_seconds,
             tool_version_id=body.tool_version_id,
         )
-    except AlgoCellError:
+    except AppError:
         raise
     return JobRead.model_validate(job)
 
@@ -139,7 +139,7 @@ def cancel_job(
     reason = body.reason if body else None
     try:
         job_service.cancel_job(db, public_id, reason=reason)
-    except AlgoCellError:
+    except AppError:
         raise
     return SuccessResponse(message="Job cancelled.")
 
@@ -155,7 +155,7 @@ def retry_job(public_id: str, db: Session = Depends(get_db)) -> JobRead:
     """Create a new job from the same inputs as a failed/cancelled/timed-out job."""
     try:
         new_job = job_service.retry_job(db, public_id)
-    except AlgoCellError:
+    except AppError:
         raise
     return JobRead.model_validate(new_job)
 

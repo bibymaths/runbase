@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.errors import AlgoCellError
+from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.tool import Tool, ToolVersion
 from app.schemas.common import Page, PageMeta, SuccessResponse
@@ -99,7 +99,7 @@ def create_tool(body: ToolCreate, db: Session = Depends(get_db)) -> ToolRead:
     """Register a new tool. The slug must be globally unique."""
     try:
         tool = tool_service.create_tool(db, body)
-    except AlgoCellError:
+    except AppError:
         raise
     return ToolRead.model_validate(tool)
 
@@ -114,7 +114,7 @@ def update_tool(slug: str, body: ToolUpdate, db: Session = Depends(get_db)) -> T
     """Apply partial updates to an existing tool record."""
     try:
         tool = tool_service.update_tool(db, slug, body)
-    except AlgoCellError:
+    except AppError:
         raise
     return ToolRead.model_validate(tool)
 
@@ -133,7 +133,7 @@ def delete_tool(slug: str, db: Session = Depends(get_db)) -> SuccessResponse:
     """
     try:
         tool_service.delete_tool(db, slug)
-    except AlgoCellError:
+    except AppError:
         raise
     return SuccessResponse(message=f"Tool '{slug}' deactivated.")
 
@@ -156,6 +156,6 @@ def create_tool_version(
         raise HTTPException(status_code=404, detail="Tool not found.")
     try:
         version = tool_service.create_tool_version(db, tool.id, body.model_dump())
-    except AlgoCellError:
+    except AppError:
         raise
     return ToolVersionRead.model_validate(version)

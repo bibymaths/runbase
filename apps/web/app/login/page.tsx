@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Eye, EyeOff, LogIn } from "lucide-react";
+import { projectName } from "@/lib/project";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,7 +37,7 @@ export default function LoginPage() {
           <p className="text-xs font-medium uppercase tracking-widest text-accent-500">
             Computation Platform
           </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight">AlgoCell</h1>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight">{projectName}</h1>
           <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">
             Sign in to your account
           </p>

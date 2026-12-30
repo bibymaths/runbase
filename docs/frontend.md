@@ -1,6 +1,6 @@
 # Frontend
 
-The AlgoCell frontend is a Next.js 15 application using the App Router, TypeScript, Tailwind CSS, and TanStack libraries for data fetching and tables.
+The Runbase frontend is a Next.js 15 application using the App Router, TypeScript, Tailwind CSS, and TanStack libraries for data fetching and tables.
 
 ---
 
@@ -122,7 +122,7 @@ const api = {
 };
 ```
 
-The base URL is set via `NEXT_PUBLIC_API_URL` environment variable.
+The base URL is set by `NEXT_PUBLIC_API_URL`, read from `infra/.env` (or the environment) at build time.
 
 ### React Query hooks (`hooks/`)
 
@@ -200,7 +200,6 @@ cd apps/web
 npm install
 
 # Set API URL
-echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
 
 # Development server
 npm run dev          # http://localhost:3000

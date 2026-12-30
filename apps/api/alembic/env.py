@@ -1,4 +1,4 @@
-"""Alembic environment configuration — AlgoCell API.
+"""Alembic environment configuration — Runbase API.
 
 This env.py wires Alembic to the SQLAlchemy metadata defined by the ORM
 models so that ``alembic revision --autogenerate`` can detect schema diffs.

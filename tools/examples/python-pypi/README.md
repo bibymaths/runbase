@@ -1,6 +1,6 @@
 # Example PyPI Tool
 
-Demonstrates how to integrate a **PyPI-distributed Python package** with AlgoCell.
+Demonstrates how to integrate a **PyPI-distributed Python package** with Runbase.
 
 ## Layout
 
@@ -30,7 +30,7 @@ bash install.sh
 ## Manual usage
 
 ```bash
-python -m cowsay -t "Hello from AlgoCell"
+python -m cowsay -t "Hello from Runbase"
 ```
 
 ## How the runner uses this tool
@@ -44,7 +44,7 @@ python -m cowsay -t "Hello from AlgoCell"
 
 ## Extending
 
-To wrap any PyPI package as an AlgoCell tool:
+To wrap any PyPI package as an Runbase tool:
 
 1. Copy this directory.
 2. Update `tool.json` with your package's name, version, command template, and schemas.

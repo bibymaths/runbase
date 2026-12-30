@@ -1,4 +1,4 @@
-"""Basic API endpoint tests for AlgoCell."""
+"""Basic API endpoint tests for Runbase."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class TestAuth:
     def test_me(self, client: TestClient) -> None:
         r = client.get("/auth/me")
         assert r.status_code == 200
-        assert r.json()["email"] == "dev@algocell.io"
+        assert r.json()["email"] == "dev@example.org"
 
 
 class TestTools:

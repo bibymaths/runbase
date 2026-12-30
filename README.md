@@ -1,6 +1,23 @@
-# AlgoCell — Computation-Job Platform
+# Runbase — Computation-Job Platform
 
-A modular platform for submitting, tracking, and managing computation jobs backed by pluggable algorithm tools. AlgoCell provides a tool registry, job execution engine with pluggable runners and schedulers, artifact management, and a minimal web interface.
+A modular platform for submitting, tracking, and managing computation jobs backed by pluggable algorithm tools. Runbase provides a tool registry, job execution engine with pluggable runners and schedulers, artifact management, and a minimal web interface.
+
+## Use this template
+
+1. **Use this template → Create a new repository**, then clone it.
+2. Give it your name. The script rewrites the template's names, licence
+   holder, contact email and default accent, and removes the template-only
+   files:
+
+   ```bash
+   python scripts/init_project.py --name "Acme Jobs" --slug acme-jobs \
+     --author "Ada Lovelace" --email ada@acme.example --repository acme/acme-jobs
+   git diff && git commit -am "Initialise from the template"
+   ```
+
+   `--dry-run` shows what would change first. The script needs only Python
+   3.11+, and refuses to run with uncommitted changes.
+3. Follow the quick start below.
 
 ## Repository structure
 
@@ -19,7 +36,7 @@ infra/
   docker-compose.yml   PostgreSQL via Docker (optional)
   .env.example         Environment template
 
-docs/                  MkDocs Material documentation
+docs/                  Documentation (Zensical)
 ```
 
 ## Quick start
@@ -43,7 +60,6 @@ API docs: <http://localhost:8000/docs>
 ```bash
 cd apps/web
 npm install
-echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
 npm run dev
 ```
 
@@ -88,20 +104,22 @@ python -m app.workers
 
 ## Documentation
 
-Full documentation is built with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/).
+The documentation site is built with [Zensical](https://zensical.org/) from
+`docs/` (configuration: `zensical.toml`):
 
 ```bash
-pip install mkdocs-material
-mkdocs serve -a 127.0.0.1:8001
+pip install -r requirements-docs.txt
+zensical serve -a 127.0.0.1:8001
 ```
 
-Then open <http://localhost:8001> to browse the docs. The docs server uses port 8001 to avoid conflicting with the API on port 8000.
+Then open <http://localhost:8001>. Port 8001 keeps it clear of the API on 8000.
 
 | Section | What it covers |
 |---|---|
 | [Architecture](docs/architecture.md) | System overview, component layers, request flow |
 | [Data Model](docs/data-model.md) | PostgreSQL schema, table relationships, indexes |
-| [API Contract](docs/api-contract.md) | REST endpoints, request/response examples |
+| [Start a new project](docs/new-project.md) | from the template to a running job |
+| [API reference](docs/api-reference.md) | REST endpoints, request/response examples |
 | [Execution Backend](docs/execution-backend.md) | Runners, schedulers, workers, process isolation |
 | [Tool Integration](docs/tool-integration.md) | Registering tools, runner types, extending the platform |
 | [Frontend](docs/frontend.md) | Next.js pages, components, data fetching |
@@ -110,6 +128,12 @@ Then open <http://localhost:8001> to browse the docs. The docs server uses port 
 | [Testing](docs/testing.md) | Test infrastructure, fixtures, running tests |
 | [Contributing](docs/contributing.md) | Code style, commit conventions, PR workflow |
 
+## Sibling template
+
+[studybase](https://github.com/bibymaths/studybase) is the data-catalogue
+template on the same stack (FastAPI, Next.js, SQLite or PostgreSQL). The two
+share their conventions, so a project can use both side by side.
+
 ## License
 
-See [LICENSE](LICENSE) for details.
+MIT: see [LICENSE](LICENSE).

@@ -1,6 +1,6 @@
 # Theming
 
-AlgoCell supports user-configurable theming through a combination of `next-themes`, Tailwind CSS, and server-persisted preferences.
+Runbase supports user-configurable theming through a combination of `next-themes`, Tailwind CSS, and server-persisted preferences.
 
 ---
 

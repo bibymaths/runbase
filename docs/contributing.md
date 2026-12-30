@@ -1,6 +1,6 @@
 # Contributing
 
-Guidelines for contributing to AlgoCell.
+Guidelines for contributing to Runbase.
 
 ---
 
@@ -152,5 +152,5 @@ npm run lint
 - [ ] All tests pass (`pytest` and `npm run typecheck`)
 - [ ] Linters pass (`ruff check .` and `npm run lint`)
 - [ ] Database schema changes come with an Alembic migration, and `packages/db/schema.sql` is regenerated
-- [ ] API changes are documented in `docs/api-contract.md`
+- [ ] API changes are documented in `docs/api-reference.md`
 - [ ] No secrets or credentials in committed code

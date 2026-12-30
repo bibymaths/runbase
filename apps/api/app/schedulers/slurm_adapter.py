@@ -45,7 +45,7 @@ class SlurmAdapter(BaseScheduler):
         sbatch_args = [
             "sbatch",
             f"--partition={self._partition}",
-            f"--job-name=algocell-{job_id}",
+            f"--job-name=runbase-{job_id}",
         ]
         if self._account:
             sbatch_args.append(f"--account={self._account}")
@@ -77,11 +77,11 @@ class SlurmAdapter(BaseScheduler):
 
     def cancel(self, job_id: str) -> None:
         """Cancel a SLURM job (stub)."""
-        cmd = f"scancel --name=algocell-{job_id}"
+        cmd = f"scancel --name=runbase-{job_id}"
         logger.info("[SLURM STUB] Would execute: %s", cmd)
 
     def status(self, job_id: str) -> str | None:
         """Query squeue for a job's status (stub)."""
-        cmd = f"squeue --name=algocell-{job_id} --format=%T --noheader"
+        cmd = f"squeue --name=runbase-{job_id} --format=%T --noheader"
         logger.info("[SLURM STUB] Would execute: %s", cmd)
         return None

@@ -1,6 +1,6 @@
-# AlgoCell API
+# Runbase API
 
-FastAPI backend for the AlgoCell computation-job platform.
+FastAPI backend for the Runbase computation-job platform.
 
 ## Quick start
 
@@ -8,7 +8,7 @@ FastAPI backend for the AlgoCell computation-job platform.
 cd apps/api
 uv venv
 uv pip install -e ".[dev]"
-cp ../../infra/.env.example .env
+cp ../../infra/.env.example ../../infra/.env   # optional: every value is a default
 uvicorn app.main:app --reload --port 8000
 ```
 

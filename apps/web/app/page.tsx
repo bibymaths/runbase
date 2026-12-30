@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Cpu, FlaskConical, Settings2, ShieldCheck } from "lucide-react";
+import { projectName } from "@/lib/project";
 
 const MODULES = [
   {
@@ -35,7 +36,7 @@ export default function HomePage() {
         Computation Platform
       </p>
       <h1 className="mt-3 text-4xl font-semibold tracking-tight leading-tight">
-        AlgoCell
+        {projectName}
       </h1>
       <p className="mt-5 text-base text-[hsl(var(--muted-foreground))] leading-relaxed">
         Submit computation jobs, monitor execution, view logs, and retrieve

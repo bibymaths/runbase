@@ -1,6 +1,6 @@
-# @algocell/ui
+# @runbase/ui
 
-Shared UI component library for the AlgoCell frontend.
+Shared UI component library for the Runbase frontend.
 
 Currently the components live in `apps/web/components/` for simplicity.
 

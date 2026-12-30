@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.settings import UserPreference
 from app.schemas.common import SuccessResponse
@@ -30,7 +31,7 @@ def get_preferences(db: Session = Depends(get_db)) -> UserPreferenceRead:
     pref = db.query(UserPreference).filter(UserPreference.user_id == _STUB_USER_ID).first()
     if not pref:
         # The schema's defaults, in memory; nothing is written until a PUT.
-        return UserPreferenceRead(user_id=_STUB_USER_ID)
+        return UserPreferenceRead(user_id=_STUB_USER_ID, accent_color=settings.accent_color)
     return UserPreferenceRead.model_validate(pref)
 
 

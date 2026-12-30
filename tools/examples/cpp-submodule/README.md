@@ -1,6 +1,6 @@
 # Example C++ Submodule Tool
 
-Demonstrates how to integrate a **locally built C++ project** with AlgoCell.
+Demonstrates how to integrate a **locally built C++ project** with Runbase.
 
 ## Layout
 

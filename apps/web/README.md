@@ -1,6 +1,6 @@
-# AlgoCell Web
+# Runbase Web
 
-Next.js frontend for the AlgoCell computation-job platform.
+Next.js frontend for the Runbase computation-job platform.
 
 ## Quick start
 
@@ -9,7 +9,6 @@ cd apps/web
 npm install
 
 # Configure API URL
-echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
 
 # Start dev server
 npm run dev

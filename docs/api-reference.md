@@ -1,6 +1,6 @@
-# API Contract
+# API reference
 
-The AlgoCell API is a REST service built with FastAPI. All endpoints return JSON. The OpenAPI spec is available at `/docs` (Swagger UI) and `/redoc` (ReDoc) when the server is running.
+The Runbase API is a REST service built with FastAPI. All endpoints return JSON. The OpenAPI spec is available at `/docs` (Swagger UI) and `/redoc` (ReDoc) when the server is running.
 
 **Base URL:** `http://localhost:8000`
 
@@ -450,7 +450,7 @@ The `total` count is computed from an un-ordered query to avoid unnecessary `ORD
 
 The API uses two error shapes depending on the error source.
 
-**Domain errors** (`AlgoCellError` subclasses) return both a machine-readable `code` and a human-readable `detail`:
+**Domain errors** (`AppError` subclasses) return both a machine-readable `code` and a human-readable `detail`:
 
 ```json
 {

@@ -1,4 +1,4 @@
-"""Tests for the AlgoCell execution backend enhancements.
+"""Tests for the Runbase execution backend enhancements.
 
 Covers: secure subprocess env, idempotent transitions, record_result,
 auto-retry, batch worker, seashells support, and scheduler cancel/status.

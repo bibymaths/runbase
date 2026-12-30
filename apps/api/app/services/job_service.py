@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import ConflictError, DomainValidationError, NotFoundError
 from app.models.job import Job, JobEvent, JobInput, JobResult
 from app.models.tool import Tool
@@ -52,6 +53,11 @@ def submit_job(
     Validates the tool exists and is active, creates the Job row,
     an associated JobInput, and an initial ``job.submitted`` event.
     """
+    if timeout_seconds is not None and timeout_seconds > settings.max_job_timeout:
+        raise DomainValidationError(
+            f"timeout_seconds {timeout_seconds} is above MAX_JOB_TIMEOUT "
+            f"({settings.max_job_timeout} s)."
+        )
     tool = db.query(Tool).filter(Tool.slug == tool_slug).first()
     if not tool:
         raise NotFoundError(f"Tool '{tool_slug}' not found.")

@@ -1,8 +1,9 @@
 [project]
-name = "algocell-api"
+name = "runbase-api"
 version = "0.1.0"
-description = "AlgoCell — computation-job platform API"
+description = "Runbase — computation-job platform API"
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = [
     "fastapi>=0.111.0",
     "uvicorn[standard]>=0.29.0",
@@ -40,6 +41,10 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Sets ENV_FILE before the app is imported.
+"tests/conftest.py" = ["E402"]
 
 [tool.ruff.lint.isort]
 # The alembic/ folder here holds migrations; the import is the library.

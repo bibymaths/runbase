@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { usePreferences, useUpdatePreferences } from "@/hooks/use-preferences";
 import { toast } from "sonner";
 import type { UserPreference } from "@/types";
+import { defaultAccent } from "@/lib/project";
 
 export const ACCENTS = [
   { name: "turquoise", label: "Turquoise", hex: "#14b8a6", rgb: "20 184 166"  },
@@ -18,7 +19,7 @@ export const ACCENTS = [
 export function AccentPicker() {
   const { data: prefs } = usePreferences();
   const updatePrefs = useUpdatePreferences();
-  const current = (prefs as UserPreference | undefined)?.accent_color ?? "turquoise";
+  const current = (prefs as UserPreference | undefined)?.accent_color ?? defaultAccent;
 
   const handleSelect = async (name: string) => {
     try {

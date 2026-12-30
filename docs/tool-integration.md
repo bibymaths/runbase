@@ -1,6 +1,6 @@
 # Tool Integration
 
-AlgoCell supports four types of tool integration, covering Python and C++ runtimes with different installation strategies.
+Runbase supports four types of tool integration, covering Python and C++ runtimes with different installation strategies.
 
 ---
 
