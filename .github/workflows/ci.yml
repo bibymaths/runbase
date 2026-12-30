@@ -26,6 +26,10 @@ jobs:
       - run: uv sync --frozen --extra dev --python 3.12
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - name: The Python client (apps/client)
+        run: |
+          uv run ruff check ../client
+          uv run ruff format --check ../client
       - name: The example tools' Python
         run: |
           uv run ruff check --config ../../ruff.toml ../../tools/examples
@@ -116,6 +120,15 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+
+  docker:
+    # The images build and the Compose file is valid; Docker stays optional.
+    name: Docker – images and compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f infra/docker-compose.yml config --quiet
+      - run: docker compose -f infra/docker-compose.yml build
 
   docs:
     name: Docs – zensical --strict

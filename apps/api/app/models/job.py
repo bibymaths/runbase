@@ -63,6 +63,10 @@ class Job(Base):
     exit_code: Mapped[int | None] = mapped_column(Integer)
     failure_reason: Mapped[str | None] = mapped_column(Text)
     scheduler_name: Mapped[str | None] = mapped_column(String(100))
+    # The sweep the job belongs to, if any (#56).
+    sweep_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("sweeps.id", ondelete="SET NULL"), index=True
+    )
     # The scheduler's own id for the job, e.g. the SLURM job id from sbatch.
     scheduler_job_id: Mapped[str | None] = mapped_column(String(100))
     runner_host: Mapped[str | None] = mapped_column(String(200))
@@ -165,3 +169,19 @@ class JobResult(Base):
 
     # Relationships
     job: Mapped[Job] = relationship("Job", back_populates="result")
+
+
+class JobDependency(Base):
+    """A job waits for another to succeed, and gets its outputs (#57)."""
+
+    __tablename__ = "job_dependencies"
+
+    job_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True
+    )
+    depends_on_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    # The folder under the job's inputs/ that gets the dependency's artifacts:
+    # its step name in a pipeline, else its public id.
+    alias: Mapped[str] = mapped_column(String(120), nullable=False)

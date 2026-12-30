@@ -14,6 +14,7 @@ from app.models.tool import Tool
 from app.runners.local_runner import LocalRunner
 from app.runners.registry import runner_for
 from app.schedulers.base import BaseScheduler
+from app.services import dependencies
 from app.services.job_service import transition_status
 
 logger = logging.getLogger(__name__)
@@ -75,9 +76,11 @@ class LocalScheduler(BaseScheduler):
             if available_slots <= 0:
                 return
 
+            # Jobs whose dependency failed are cancelled; jobs still waiting
+            # for one are skipped, so they never take the free slots (#57).
+            dependencies.cancel_blocked(db)
             pending_jobs = (
-                db.query(Job)
-                .filter(Job.status == "pending")
+                dependencies.runnable_pending(db)
                 .order_by(Job.created_at.asc())
                 .limit(available_slots)
                 .all()

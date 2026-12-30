@@ -61,7 +61,14 @@ curl -X POST http://localhost:8000/tools \
   -d @tool.json
 ```
 
-Or through the web admin interface, if available.
+Or from the command line, which needs no login: it writes to the database
+and records the change in the audit log as the user `cli`:
+
+```bash
+cd apps/api
+uv run python -m app.tools register ../../tools/examples/<template>   # one
+uv run python -m app.tools register --all ../../tools/examples         # all of them
+```
 
 ### 3. Validate the config
 

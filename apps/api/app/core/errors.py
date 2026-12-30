@@ -13,8 +13,10 @@ class AppError(Exception):
     code: str = "internal_error"
     detail: str = "An unexpected error occurred."
 
-    def __init__(self, detail: str | None = None) -> None:
+    def __init__(self, detail: str | None = None, errors: list[dict] | None = None) -> None:
         self.detail = detail or self.__class__.detail
+        # Optional details, e.g. each failed check of a JSON Schema.
+        self.errors = errors
         super().__init__(self.detail)
 
 
@@ -63,7 +65,8 @@ class AuthorizationError(AppError):
 def _app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
-        content={"code": exc.code, "detail": exc.detail},
+        content={"code": exc.code, "detail": exc.detail}
+        | ({"errors": exc.errors} if exc.errors else {}),
     )
 
 

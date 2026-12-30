@@ -23,6 +23,9 @@ default accent colour (`--accent-color`), and removes the template-only files.
 `--dry-run` shows the changes first; `--help` lists every option. It needs
 only Python 3.11 or newer, and refuses to run with uncommitted changes.
 
+The screenshots in `docs/assets/screenshots/` show the template's name; the
+init script cannot rewrite images, so take your own once your project runs.
+
 ## 3. Configure
 
 ```bash
@@ -99,6 +102,16 @@ curl -X POST http://localhost:8000/tools -H "$AUTH" -H 'Content-Type: applicatio
     -d @hello-tool.json
 ```
 
+Or register from the command line: `python -m app.tools register` takes
+`tool.json` files (or folders holding one), creates or updates each tool, and
+prints what changed; `--dry-run` only shows it. The template's five examples,
+in one go:
+
+```bash
+cd apps/api
+uv run python -m app.tools register --all ../../tools/examples
+```
+
 That is `POST /tools`; [Tool integration](tool-integration.md) covers the
 runner types (Python package or submodule, C++ binary or submodule) and the
 examples in `tools/examples/`.
@@ -124,6 +137,21 @@ its output and `GET /jobs/<public_id>/artifacts` the kept files, which
 `GET /artifacts/<id>/download` returns. The web app shows the same under
 **Jobs**.
 
+From Python or the shell, the client in `apps/client` does the same
+([Python client and CLI](client.md)):
+
+```bash
+pip install -e apps/client
+runbase login --url http://localhost:8000 --username ada@acme.example
+runbase submit hello -i name=world --follow
+```
+
+The dashboard then shows the job; its page, the output as it arrives:
+
+![The dashboard: what is waiting and running, the success rate over 14 days, jobs per day by status and run times by tool](assets/screenshots/dashboard.png)
+
+![A finished job's page: its times, exit code and runner, and its log, "epsilon: n=2 mean=6.000"](assets/screenshots/job.png)
+
 ## 7. Deploy
 
 Set `ENVIRONMENT=production`, a `JWT_SECRET` of 32+ characters and
@@ -134,8 +162,9 @@ setting is missing, and names it.
   workers), one worker (`python -m app.workers`) and the built web app
   (`npm run build && npm run start`) as services, on SQLite for one machine or
   on PostgreSQL.
-- **With Docker:** `cd infra && docker compose up -d` starts a PostgreSQL
-  server; point `DATABASE_URL` at it
-  (`postgresql+psycopg://runbase_db:runbase_db@localhost:5432/runbase_db`).
+- **With Docker:** `cd infra && docker compose up --build -d` runs
+  PostgreSQL, the API, a worker and the web app; `docker compose up -d db`
+  runs only PostgreSQL, for the processes above
+  (`DATABASE_URL=postgresql+psycopg://runbase_db:runbase_db@localhost:5432/runbase_db`).
 
 [Deployment](deployment.md) covers both, and the production checklist.

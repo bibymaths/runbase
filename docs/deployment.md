@@ -33,11 +33,12 @@ export DATABASE_URL=postgresql+psycopg://runbase_db:runbase_db@localhost:5432/ru
 ```
 
 With Docker, `infra/docker-compose.yml` starts a PostgreSQL 16 server with
-that user, password and database:
+that user, password and database (the rest of the stack is optional, see
+[Docker Compose](#docker-compose)):
 
 ```bash
 cd infra
-docker compose up -d
+docker compose up -d db
 ```
 
 Name the driver in the URL: `postgresql+psycopg://` (psycopg 3, the
@@ -120,6 +121,8 @@ reads `infra/.env` at build time. Real environment variables win over both.
 | `RETENTION_WORKDIR_DAYS`, `RETENTION_ARTIFACT_DAYS` | `0` | Days after a job finished until `python -m app.cleanup --apply` deletes its folder or artifacts; 0 keeps them |
 | `AFTER_JOB_HOOKS` | empty | `module:function` hooks called after a job finishes ([Execution backend](execution-backend.md#after-job-hooks)) |
 | `HOOK_TIMEOUT_SECONDS` | `300` | The time each hook may take |
+| `RO_CRATE_LICENSE` | empty | The licence (a URL) of jobs' RO-Crates; empty says none was set |
+| `MAX_SWEEP_SIZE` | `1000` | The most jobs one sweep may create |
 | `ENV_FILE` | `infra/.env` and `apps/api/.env` | Which `.env` files the API reads, separated by `:`; empty for none |
 
 ### Production
@@ -143,6 +146,27 @@ behaviour as studybase:
 | `jwt` (default) | users with passwords in the `users` table; `POST /auth/login` issues a JSON Web Token signed with `JWT_SECRET`, valid for `JWT_EXPIRE_MINUTES` | `user` or `admin`, read from the database on every request |
 | `single-user` | one admin, `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` |
 | `none` | no login: requests from this machine only (loopback), as an admin | `admin`; refused in production |
+
+How the API answers a request:
+
+```mermaid
+flowchart TD
+    R[A request] --> P{"/health or /auth/login?"}
+    P -->|yes| OK[Answered]
+    P -->|no| M{AUTH_MODE}
+    M -->|none| L{From this machine?}
+    L -->|yes| ADM[As the local admin] --> ROLE
+    L -->|no| F403[403]
+    M -->|"jwt / single-user"| T{A Bearer token?}
+    T -->|no| F401[401]
+    T -->|expired| F401
+    T -->|invalid| F403
+    T -->|valid| U{"The user exists and is active?<br/>(jwt: role read from the database)"}
+    U -->|no| F403
+    U -->|yes| ROLE{The route's role?}
+    ROLE -->|too low| F403
+    ROLE -->|enough| OK2["Answered; a write adds an audit row"]
+```
 
 Passwords are hashed with scrypt from Python's standard library. In `jwt`
 mode, the first admin is created at start-up from `ADMIN_USERNAME` (an
@@ -188,28 +212,40 @@ See `packages/db/migrations-notes.md` for how to change the schema.
 
 ## Docker Compose
 
-The `infra/docker-compose.yml` file provides PostgreSQL:
+Docker is optional. `infra/docker-compose.yml` runs the whole stack in
+containers:
 
-```yaml
-services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: runbase_db
-      POSTGRES_PASSWORD: runbase_db
-      POSTGRES_DB: runbase_db
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+| Service | What | Port |
+|---|---|---|
+| `db` | PostgreSQL 16 (`runbase_db`) | 5432 |
+| `api` | the API (`apps/api/Dockerfile`); migrates the database when it starts | 8000 |
+| `worker` | the same image, running `python -m app.workers` | – |
+| `web` | the web app, built for production (`apps/web/Dockerfile`) | 3000 |
 
-volumes:
-  postgres_data:
+```bash
+cp infra/.env.example infra/.env          # set ADMIN_USERNAME, ADMIN_PASSWORD, JWT_SECRET
+cd infra
+docker compose up --build -d              # http://localhost:3000
+docker compose exec api python -m app.tools register --all /tools/examples
+docker compose logs -f worker
 ```
 
-The container starts an empty database; the API's migrations create the
-tables on first start.
+- **Settings** come from `infra/.env`. Compose sets `DATABASE_URL` (the `db`
+  service) and `ARTIFACT_STORAGE_ROOT` (`/data/storage`) itself.
+- **Storage:** the API and the worker share the `storage` volume, which holds
+  the jobs' working folders and local artifacts.
+- **Tools:** `../tools` is mounted at `/tools`. A relative `source_reference`
+  such as `tools/examples/python-env-script` resolves there. The mount is
+  writable, because uv and pixi keep a project's environment in its folder.
+  The image has `uv`; for pixi tools, extend the image.
+- **The web app's public values** (`NEXT_PUBLIC_API_URL`, `PROJECT_NAME`,
+  `ACCENT_COLOR`) are fixed when the image is built: rebuild after changing
+  them.
+- **Only PostgreSQL**, for development without Docker otherwise:
+  `docker compose up -d db`.
+
+The API and worker run as a non-root user. CI builds both images and checks
+the Compose file on every push.
 
 ---
 
@@ -218,7 +254,7 @@ tables on first start.
 ### API deployment
 
 - Run with Gunicorn + Uvicorn workers: `gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker`
-- Set `DEBUG=false`
+- Set `ENVIRONMENT=production`: the API then refuses to start while a required setting is missing
 - SQLite suits one machine with one API process and one worker; for several API processes or hosts, use PostgreSQL (e.g. a managed instance such as AWS RDS or Cloud SQL)
 - Configure `CORS_ORIGINS` to match your frontend domain
 - Mount a persistent volume for `ARTIFACT_STORAGE_ROOT`, or keep artifacts in S3 (`STORAGE_BACKEND=s3`)
@@ -239,6 +275,23 @@ Jobs' working folders always stay on the local filesystem, because runners
 need real files; a job's artifacts are copied into the storage when it
 succeeds. Downloads (`GET /artifacts/{id}/download`, with a login) stream from
 the storage, and deleting an artifact deletes its stored file too.
+
+Where a job's files live:
+
+```mermaid
+flowchart LR
+    subgraph Local["ARTIFACT_STORAGE_ROOT (always local)"]
+        WD["workdirs/&lt;job id&gt;/<br/>the job's working folder"]
+    end
+    subgraph Storage["STORAGE_BACKEND: local or s3"]
+        ART["artifacts/&lt;id&gt;/&lt;file&gt;"]
+        MAN["manifests/... (hooks may add files)"]
+    end
+    WD -->|"on success: files matching the artifact rules"| ART
+    ART -->|"GET /artifacts/{id}/download, with a login"| U[The user]
+    WD -.->|"RETENTION_WORKDIR_DAYS"| X1[deleted by python -m app.cleanup --apply]
+    ART -.->|"RETENTION_ARTIFACT_DAYS"| X2[deleted by python -m app.cleanup --apply]
+```
 
 ### Retention
 

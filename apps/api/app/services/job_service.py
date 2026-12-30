@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import ConflictError, DomainValidationError, NotFoundError
-from app.models.job import Job, JobEvent, JobInput, JobResult
+from app.models.job import Job, JobDependency, JobEvent, JobInput, JobResult
 from app.models.tool import Tool
+from app.services.validation import validate_inputs
 
 # Valid status transitions: source -> set of allowed targets
 _VALID_TRANSITIONS: dict[str, set[str]] = {
@@ -39,6 +40,66 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def new_job(
+    db: Session,
+    tool: Tool,
+    input_json: dict | None,
+    *,
+    user_id: str | None = None,
+    submit_source: str = "api",
+    timeout_seconds: int | None = None,
+    tool_version_id: str | None = None,
+    sweep_id: str | None = None,
+    depends_on: list[tuple[Job, str]] | None = None,
+    message: str = "Job submitted via API.",
+) -> Job:
+    """Add a job, its inputs, its dependencies and its first event; no commit."""
+    job = Job(
+        public_id=_generate_public_id(),
+        tool_id=tool.id,
+        tool_version_id=tool_version_id,
+        user_id=user_id,
+        submit_source=submit_source,
+        timeout_seconds=timeout_seconds,
+        sweep_id=sweep_id,
+    )
+    db.add(job)
+    db.flush()
+    db.add(JobInput(job_id=job.id, input_json=input_json))
+    for dep, alias in depends_on or []:
+        db.add(JobDependency(job_id=job.id, depends_on_id=dep.id, alias=alias))
+    db.add(JobEvent(job_id=job.id, level="info", event_type="job.submitted", message=message))
+    return job
+
+
+def check_timeout(timeout_seconds: int | None) -> None:
+    if timeout_seconds is not None and timeout_seconds > settings.max_job_timeout:
+        raise DomainValidationError(
+            f"timeout_seconds {timeout_seconds} is above MAX_JOB_TIMEOUT "
+            f"({settings.max_job_timeout} s)."
+        )
+
+
+def active_tool(db: Session, tool_slug: str) -> Tool:
+    tool = db.query(Tool).filter(Tool.slug == tool_slug).first()
+    if not tool:
+        raise NotFoundError(f"Tool '{tool_slug}' not found.")
+    if not tool.is_active:
+        raise DomainValidationError(f"Tool '{tool_slug}' is not active.")
+    return tool
+
+
+def resolve_jobs(db: Session, public_ids: list[str]) -> list[Job]:
+    """The jobs named by public id, in order; 404 for one that does not exist."""
+    jobs = []
+    for public_id in public_ids:
+        job = get_job_detail(db, public_id)
+        if job is None:
+            raise NotFoundError(f"Job '{public_id}' not found.")
+        jobs.append(job)
+    return jobs
+
+
 def submit_job(
     db: Session,
     tool_slug: str,
@@ -47,45 +108,28 @@ def submit_job(
     submit_source: str = "api",
     timeout_seconds: int | None = None,
     tool_version_id: str | None = None,
+    depends_on: list[str] | None = None,
 ) -> Job:
     """Create a new job for the given tool.
 
-    Validates the tool exists and is active, creates the Job row,
-    an associated JobInput, and an initial ``job.submitted`` event.
+    Validates the tool exists and is active and the inputs match its schema,
+    and creates the Job row, its JobInput, its dependencies (public ids of the
+    jobs it waits for) and an initial ``job.submitted`` event.
     """
-    if timeout_seconds is not None and timeout_seconds > settings.max_job_timeout:
-        raise DomainValidationError(
-            f"timeout_seconds {timeout_seconds} is above MAX_JOB_TIMEOUT "
-            f"({settings.max_job_timeout} s)."
-        )
-    tool = db.query(Tool).filter(Tool.slug == tool_slug).first()
-    if not tool:
-        raise NotFoundError(f"Tool '{tool_slug}' not found.")
-    if not tool.is_active:
-        raise DomainValidationError(f"Tool '{tool_slug}' is not active.")
-
-    job = Job(
-        public_id=_generate_public_id(),
-        tool_id=tool.id,
-        tool_version_id=tool_version_id,
+    check_timeout(timeout_seconds)
+    tool = active_tool(db, tool_slug)
+    validate_inputs(tool.input_schema_json, input_json)
+    deps = resolve_jobs(db, depends_on or [])
+    job = new_job(
+        db,
+        tool,
+        input_json,
         user_id=user_id,
         submit_source=submit_source,
         timeout_seconds=timeout_seconds,
+        tool_version_id=tool_version_id,
+        depends_on=[(d, d.public_id) for d in deps],
     )
-    db.add(job)
-    db.flush()
-
-    job_input = JobInput(job_id=job.id, input_json=input_json)
-    db.add(job_input)
-
-    event = JobEvent(
-        job_id=job.id,
-        level="info",
-        event_type="job.submitted",
-        message="Job submitted via API.",
-    )
-    db.add(event)
-
     db.commit()
     db.refresh(job)
     return job
@@ -103,6 +147,8 @@ def cancel_job(db: Session, public_id: str, reason: str | None = None) -> Job:
 
     job.status = "cancelled"
     job.cancelled_at = _now()
+    if reason:
+        job.failure_reason = reason  # shown with the job, e.g. a failed dependency
 
     event = JobEvent(
         job_id=job.id,
@@ -125,6 +171,10 @@ def retry_job(db: Session, public_id: str) -> Job:
     retryable = {"failed", "cancelled", "timed_out"}
     if original.status not in retryable:
         raise ConflictError("Only failed/cancelled/timed_out jobs can be retried.")
+    # The tool's schema may have changed since: check against the current one.
+    tool = db.get(Tool, original.tool_id)
+    for inp in original.inputs:
+        validate_inputs(tool.input_schema_json if tool else None, inp.input_json)
 
     new_job = Job(
         public_id=_generate_public_id(),
@@ -132,6 +182,8 @@ def retry_job(db: Session, public_id: str) -> Job:
         tool_version_id=original.tool_version_id,
         user_id=original.user_id,
         submit_source="retry",
+        # A retry stays in its original's sweep (#56).
+        sweep_id=original.sweep_id,
     )
     db.add(new_job)
     db.flush()

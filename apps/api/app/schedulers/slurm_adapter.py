@@ -38,7 +38,7 @@ from app.runners.command import CommandRenderError
 from app.runners.local_runner import LocalRunner
 from app.runners.registry import runner_for
 from app.schedulers.base import BaseScheduler
-from app.services import artifact_service, log_service
+from app.services import artifact_service, dependencies, log_service
 from app.services.job_service import record_result, transition_status
 
 logger = logging.getLogger(__name__)
@@ -180,6 +180,7 @@ class SlurmAdapter(BaseScheduler):
         job_input = db.query(JobInput).filter(JobInput.job_id == job.id).first()
         runner = runner_for(tool)
         workdir = runner.prepare_workdir(job, tool)
+        dependencies.stage_inputs(db, job, workdir)
         try:
             command = runner.render_command(tool, job_input, workdir)
         except CommandRenderError as exc:
@@ -237,7 +238,8 @@ class SlurmAdapter(BaseScheduler):
         """Submit pending jobs, cancel the ones cancelled since, then update states."""
         db = self._session_factory()
         try:
-            pending = db.query(Job).filter(Job.status == "pending").order_by(Job.created_at).all()
+            dependencies.cancel_blocked(db)
+            pending = dependencies.runnable_pending(db).order_by(Job.created_at).all()
             for job in pending:
                 try:
                     self._submit(db, job.id)

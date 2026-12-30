@@ -1,5 +1,20 @@
+# One way to deploy: PostgreSQL, the API, a worker and the web app in
+# containers. Not needed for development; see docs/deployment.md for running
+# without Docker.
+#
+#   cd infra && docker compose up --build -d      # http://localhost:3000
+#   docker compose up -d db                        # only PostgreSQL
+#
+# Settings come from infra/.env (see infra/.env.example); the values under
+# "environment" below override it.
+name: runbase
+
+x-api-env: &api-env
+  DATABASE_URL: postgresql+psycopg://runbase_db:runbase_db@db:5432/runbase_db
+  ARTIFACT_STORAGE_ROOT: /data/storage
+
 services:
-  postgres:
+  db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -14,7 +29,74 @@ services:
       test: ["CMD-SHELL", "pg_isready -U runbase_db -d runbase_db"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+
+  api:
+    build:
+      context: ../apps/api
+    image: runbase-api
+    restart: unless-stopped
+    # The API applies the Alembic migrations when it starts (AUTO_MIGRATE).
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file:
+      - path: .env
+        required: false
+    environment: *api-env
+    volumes:
+      - storage:/data/storage
+      # Tools kept in the repository, e.g. env-script projects: a relative
+      # source_reference such as tools/examples/... resolves to /tools/...
+      # Writable: uv and pixi keep a project's environment in its folder.
+      - ../tools:/tools
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/db')"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    image: runbase-api
+    restart: unless-stopped
+    command: ["python", "-m", "app.workers"]
+    env_file:
+      - path: .env
+        required: false
+    environment: *api-env
+    # The same storage as the API: jobs' working folders and artifacts.
+    volumes:
+      - storage:/data/storage
+      - ../tools:/tools
+    depends_on:
+      # The API has migrated the database by the time it is healthy.
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Where the browser reaches the API.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        PROJECT_NAME: ${PROJECT_NAME:-Runbase}
+        ACCENT_COLOR: ${ACCENT_COLOR:-turquoise}
+    image: runbase-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
 
 volumes:
   postgres_data:
+  storage:

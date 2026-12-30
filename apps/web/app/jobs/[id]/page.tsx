@@ -15,6 +15,9 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Job, JobLog, Artifact, JobEvent, JobStatus } from "@/types";
 import { api } from "@/lib/api";
+import { JobDependencies } from "@/components/jobs/dependencies";
+
+const TERMINAL = new Set(["succeeded", "failed", "cancelled", "timed_out"]);
 import { toast } from "sonner";
 import {
   Download,
@@ -254,7 +257,7 @@ export default function JobDetailPage() {
 
   const { data: job, isLoading } = useJob(publicId);
   const j = job as Job | undefined;
-  const { logs, isLoading: logsLoading } = useIncrementalLogs(publicId, j?.status);
+  const { logs, isLoading: logsLoading, isLive } = useIncrementalLogs(publicId, j?.status);
   const { data: artifactsData } = useJobArtifacts(publicId);
   const { data: eventsData } = useJobEvents(publicId);
   const cancelMut = useCancelJob();
@@ -377,6 +380,26 @@ export default function JobDetailPage() {
         <MetaCard label="Runner" value={j.runner_host ?? "—"} />
       </div>
 
+      {TERMINAL.has(j.status) && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <button
+            type="button"
+            onClick={() =>
+              api.downloadRoCrate(publicId).catch((err: Error) => toast.error(err.message))
+            }
+            className="inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] px-3 py-1.5 hover:border-accent-400"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download provenance (RO-Crate)
+          </button>
+          <span className="text-xs text-[hsl(var(--muted-foreground))]">
+            Inputs, tool and environment, outputs with checksums, logs and times, in one zip.
+          </span>
+        </div>
+      )}
+
+      <JobDependencies publicId={publicId} />
+
       {/* Failure reason */}
       {j.failure_reason && (
         <div className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/40 dark:border-red-800 p-4 flex gap-3">
@@ -419,6 +442,12 @@ export default function JobDetailPage() {
           })}
         </div>
 
+        {activeTab === "Logs" && isLive && (
+          <p className="mb-2 inline-flex items-center gap-1.5 text-xs text-accent-500" role="status">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-accent-500" />
+            Live: new output appears as it arrives
+          </p>
+        )}
         {activeTab === "Logs" && (
           <LogViewer job={j} logs={logs} isLoading={logsLoading} />
         )}

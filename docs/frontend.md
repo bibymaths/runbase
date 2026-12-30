@@ -8,9 +8,9 @@ The Runbase frontend is a Next.js 16 application (React 19) using the App Router
 
 | Library | Version | Purpose |
 |---|---|---|
-| Next.js | 15.2.9 | React framework with App Router |
-| React | 19.1.0 | UI library |
-| TypeScript | 5.4.5 | Type safety |
+| Next.js | 16.5.3 | React framework with App Router |
+| React | 19.3.1 | UI library |
+| TypeScript | 6.0 | Type safety |
 | Tailwind CSS | 3.x | Utility-first styling |
 | @tanstack/react-query | 5.40.0 | Server state management |
 | @tanstack/react-table | 8.17.3 | Headless table primitives |
@@ -29,7 +29,11 @@ Landing page with hero section, module navigation cards, and CTA buttons linking
 
 ### `/dashboard` — Dashboard
 
-System overview with key metrics.
+The jobs at a glance, from `GET /jobs/stats`: what is waiting and running,
+the success rate and the number of finished jobs over 14 days, a chart of
+jobs per day stacked by status, and the median run time of each tool. The
+charts are SVG and CSS (`components/charts/job-charts.tsx`), coloured by the
+theme, so they follow dark mode; they refresh every 30 seconds.
 
 ### `/jobs` — Job list
 
@@ -63,9 +67,48 @@ Tool metadata, input/output schemas, artifact rules, resource defaults, and vers
 
 Authentication form (stub).
 
+### `/jobs/[id]` — Dependencies
+
+A job that waits for others, or that others wait for, shows both lists under
+its times: "Waits for" (with the `inputs/<name>/` folder each one's outputs go
+to) and "Then".
+
+### `/sweeps` — Sweeps
+
+The sweeps with a progress bar each. `/sweeps/new` starts one: a tool, the
+inputs every job gets, and a grid of values, with the number of jobs it will
+start. `/sweeps/[id]` shows what was asked for, the progress and the jobs,
+with "Cancel waiting" and "Retry failed".
+
 ### `/admin` — Admin panel
 
 Queue depth, system health, failed job management, and requeue actions.
+
+
+The admin pages share one frame (`components/admin/admin-shell.tsx`): a tab
+bar, and the page only for admins; anyone else sees who they are logged in
+as and that the page is for admins.
+
+### `/admin/tools` — Tools
+
+Register a tool by pasting its `tool.json` (`POST /tools`), and edit what
+`PATCH /tools/{slug}` changes: name, version, description, command template
+and input schema. Deactivate or reactivate a tool.
+
+![The admin tools page: a tool.json to paste and register, and the registered tools with Edit and Deactivate](assets/screenshots/admin-tools.png)
+
+### `/admin/users` — Users
+
+`AUTH_MODE=jwt` only: create a user (email, a password of 12+ characters, a
+role), change a role, deactivate or reactivate. Admins cannot demote or
+deactivate themselves here.
+
+### `/admin/audit` — Audit log
+
+Every write, newest first (`GET /admin/audit-logs`), filtered by action or
+user, 50 a page.
+
+![The audit log: when, who and with which role, the action, the record, and the detail](assets/screenshots/audit-log.png)
 
 ### `/settings` — User settings
 

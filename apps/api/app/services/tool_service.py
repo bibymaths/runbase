@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import ConflictError, NotFoundError
 from app.models.tool import Tool, ToolVersion
 from app.schemas.tool import ToolCreate, ToolUpdate
+from app.services.validation import check_schema
 
 
 def create_tool(db: Session, data: ToolCreate) -> Tool:
@@ -14,6 +15,7 @@ def create_tool(db: Session, data: ToolCreate) -> Tool:
     existing = db.query(Tool).filter(Tool.slug == data.slug).first()
     if existing:
         raise ConflictError(f"Tool slug '{data.slug}' already exists.")
+    check_schema(data.input_schema_json)
 
     tool = Tool(**data.model_dump())
     db.add(tool)
@@ -42,6 +44,8 @@ def update_tool(db: Session, slug: str, data: ToolUpdate) -> Tool:
         raise NotFoundError(f"Tool '{slug}' not found.")
 
     update_fields = data.model_dump(exclude_unset=True)
+    if "input_schema_json" in update_fields:
+        check_schema(update_fields["input_schema_json"])
     for field, value in update_fields.items():
         setattr(tool, field, value)
 

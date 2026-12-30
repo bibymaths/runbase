@@ -5,7 +5,17 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, artifacts, auth, health, jobs, preferences, tools
+from app.api.routes import (
+    admin,
+    artifacts,
+    auth,
+    health,
+    jobs,
+    pipelines,
+    preferences,
+    sweeps,
+    tools,
+)
 from app.core.config import Settings, settings
 from app.core.errors import register_exception_handlers
 from app.db.migrate import upgrade_head
@@ -62,6 +72,8 @@ def create_app(config: Settings) -> FastAPI:
     application.include_router(artifacts.router)
     application.include_router(admin.router)
     application.include_router(preferences.router)
+    application.include_router(sweeps.router)
+    application.include_router(pipelines.router)
 
     # Files are served only through GET /artifacts/{id}/download, which needs a
     # login; the storage folder is not mounted.

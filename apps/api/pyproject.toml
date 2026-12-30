@@ -15,6 +15,8 @@ dependencies = [
     "httpx>=0.27.0",
     # JSON Web Tokens for AUTH_MODE=jwt and single-user (passwords use stdlib scrypt).
     "pyjwt>=2.10",
+    # Checks job inputs against a tool's input_schema_json (JSON Schema).
+    "jsonschema>=4.23",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +25,8 @@ postgres = ["psycopg[binary]>=3.2"]
 # STORAGE_BACKEND=s3: AWS S3, MinIO or any S3-compatible service.
 s3 = ["boto3>=1.34"]
 dev = [
+    # The Python client and CLI (apps/client), tested here against the app.
+    "runbase-client",
     # The S3 backend's tests run on moto's in-process fake (no MinIO needed).
     "boto3>=1.34",
     "moto[s3]>=5.0",
@@ -32,6 +36,9 @@ dev = [
     "ruff>=0.17",
     "mypy>=1.10.0",
 ]
+
+[tool.uv.sources]
+runbase-client = { path = "../client", editable = true }
 
 [build-system]
 requires = ["hatchling"]

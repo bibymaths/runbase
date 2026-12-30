@@ -1,0 +1,9 @@
+# The API image's build context is apps/api (infra/docker-compose.yml).
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+data
+storage_data
+.env
+*.db

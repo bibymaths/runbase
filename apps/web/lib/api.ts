@@ -25,6 +25,21 @@ async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
   return (await request(path, options)).json();
 }
 
+/** Download a file from the API with the login token, then save it under a name. */
+async function downloadFile(path: string, fileName: string): Promise<void> {
+  const blob = await (await request(path)).blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** A finished job's provenance as an RO-Crate zip. */
+const downloadRoCrate = (publicId: string) =>
+  downloadFile(`/jobs/${publicId}/ro-crate`, `${publicId}-ro-crate.zip`);
+
 /** Download an artifact with the login token, then save it under its name. */
 async function downloadArtifact(artifactId: string, fileName: string): Promise<void> {
   const blob = await (await request(`/artifacts/${artifactId}/download`)).blob();
@@ -34,6 +49,47 @@ async function downloadArtifact(artifactId: string, fileName: string): Promise<v
   link.download = fileName;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Follow a job's output as it arrives (GET /jobs/{id}/logs/stream, Server-Sent
+ * Events). Read with fetch, which can send the login token; EventSource
+ * cannot. Calls onChunk for every log chunk, from the first; resolves with the
+ * job's final status when the job ends. Rejects on an error or when `signal`
+ * aborts.
+ */
+async function streamJobLogs(
+  publicId: string,
+  onChunk: (chunk: unknown) => void,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  const res = await request(`/jobs/${publicId}/logs/stream`, {
+    headers: { Accept: 'text/event-stream' },
+    signal,
+  });
+  if (!res.body) throw new Error('This browser cannot read a stream.');
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return undefined;
+    buffer += value;
+    let end: number;
+    while ((end = buffer.indexOf('\n\n')) !== -1) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      let event = 'message';
+      let data = '';
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event: ')) event = line.slice(7);
+        else if (line.startsWith('data: ')) data += line.slice(6);
+      }
+      const parsed = data ? JSON.parse(data) : {};
+      if (event === 'done') return (parsed as { status?: string }).status;
+      if (event === 'error') throw new Error((parsed as { detail?: string }).detail ?? 'Stream error');
+      onChunk(parsed);
+    }
+  }
 }
 
 async function login(username: string, password: string): Promise<void> {
@@ -58,7 +114,11 @@ export const api = {
   getJobArtifacts: (publicId: string) => fetchApi<unknown>(`/jobs/${publicId}/artifacts`),
   getJobLogs: (publicId: string, params?: Record<string, string>) => { const qs = params ? new URLSearchParams(params).toString() : ''; return fetchApi<unknown>(`/jobs/${publicId}/logs${qs ? '?' + qs : ''}`); },
   getJobEvents: (publicId: string) => fetchApi<unknown>(`/jobs/${publicId}/events`),
+  getJobDependencies: (publicId: string) => fetchApi<unknown>(`/jobs/${publicId}/dependencies`),
+  createPipeline: (data: Record<string, unknown>) => fetchApi<unknown>('/pipelines', { method: 'POST', body: JSON.stringify(data) }),
   downloadArtifact,
+  downloadRoCrate,
+  streamJobLogs,
   getPreferences: () => fetchApi<unknown>('/preferences'),
   updatePreferences: (data: Record<string, unknown>) => fetchApi<unknown>('/preferences', { method: 'PUT', body: JSON.stringify(data) }),
   requeueFailedJobs: () => fetchApi<unknown>('/admin/requeue-failed', { method: 'POST' }),
@@ -68,4 +128,19 @@ export const api = {
   logout: () => fetchApi<unknown>('/auth/logout', { method: 'POST' }),
   getMe: () => fetchApi<unknown>('/auth/me'),
   getHealth: () => fetchApi<unknown>('/health'),
+  // Sweeps: one tool over a grid of inputs.
+  getSweeps: () => fetchApi<unknown>('/sweeps?per_page=50'),
+  getSweep: (id: string) => fetchApi<unknown>(`/sweeps/${id}`),
+  createSweep: (data: Record<string, unknown>) => fetchApi<unknown>('/sweeps', { method: 'POST', body: JSON.stringify(data) }),
+  cancelSweep: (id: string) => fetchApi<unknown>(`/sweeps/${id}/cancel`, { method: 'POST' }),
+  retrySweep: (id: string) => fetchApi<unknown>(`/sweeps/${id}/retry`, { method: 'POST' }),
+  getJobStats: (params?: Record<string, string>) => { const qs = params ? new URLSearchParams(params).toString() : ''; return fetchApi<unknown>(`/jobs/stats${qs ? '?' + qs : ''}`); },
+  // Admin: tools, users and the audit log.
+  getAllTools: () => fetchApi<unknown>('/tools?active_only=false&per_page=100'),
+  createTool: (data: Record<string, unknown>) => fetchApi<unknown>('/tools', { method: 'POST', body: JSON.stringify(data) }),
+  updateTool: (slug: string, data: Record<string, unknown>) => fetchApi<unknown>(`/tools/${slug}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  listUsers: () => fetchApi<unknown>('/admin/users'),
+  createUser: (data: { email: string; password: string; role: string; display_name?: string }) => fetchApi<unknown>('/admin/users', { method: 'POST', body: JSON.stringify(data) }),
+  updateUser: (id: string, data: Record<string, unknown>) => fetchApi<unknown>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  getAuditLogs: (params?: Record<string, string>) => { const qs = params ? new URLSearchParams(params).toString() : ''; return fetchApi<unknown>(`/admin/audit-logs${qs ? '?' + qs : ''}`); },
 };

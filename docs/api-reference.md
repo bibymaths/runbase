@@ -50,6 +50,11 @@ PATCH /admin/users/{user_id}    — any of display_name, role, is_active, passwo
 
 In `single-user` and `none` mode they answer `409`: there are no accounts.
 
+### `GET /admin/audit-logs` (admin)
+
+Every write, newest first, as a page (`items`, `meta`). Filters: `action`,
+`user_email`, `entity_type`, `entity_id`; `page` and `per_page` (up to 500).
+
 ---
 
 ## Health
@@ -245,6 +250,26 @@ List jobs with pagination, filtering, and sorting.
 }
 ```
 
+### `GET /jobs/stats`
+
+What the dashboard charts, for any logged-in user. `days` (1–366, default
+14, ending today in UTC) and `tool` (a slug) narrow it.
+
+```json
+{
+  "days": 14,
+  "per_day": [{"date": "2026-12-30", "counts": {"succeeded": 2, "failed": 1}}],
+  "finished": 5,
+  "success_rate": 0.6,
+  "by_tool": [{"slug": "hello", "name": "Hello", "jobs": 5, "succeeded": 3,
+               "median_seconds": 30.0, "mean_seconds": 32.0, "max_seconds": 60.0}],
+  "queue": {"pending": 1, "queued": 0, "running": 1}
+}
+```
+
+Counts are computed in the database; run times come from the latest 5000
+finished jobs of the window.
+
 ### `GET /jobs/{public_id}`
 
 Get full job detail.
@@ -279,6 +304,23 @@ Submit a new job.
   "retry_count": 0
 }
 ```
+
+
+**Inputs are checked** against the tool's `input_schema_json` (JSON Schema,
+2020-12 unless the schema names another `$schema`); a tool without one
+accepts any inputs. A retry is checked against the tool's current schema.
+Inputs that do not match get `422`, with each problem:
+
+```json
+{
+  "code": "validation_error",
+  "detail": "The inputs do not match the tool's input schema (1 problem(s)).",
+  "errors": [{"path": "repeats", "message": "0 is less than the minimum of 1"}]
+}
+```
+
+Registering or updating a tool whose `input_schema_json` is not a valid JSON
+Schema gets `422` the same way.
 
 ### `POST /jobs/{public_id}/cancel`
 
@@ -375,6 +417,103 @@ data: {"stream_type": "stderr", "chunk_index": 0, "content": "Warning: low memor
 event: done
 data: {"status": "succeeded"}
 ```
+
+---
+
+
+Each new chunk is an SSE `data:` event with a `JobLogRead`; when the job has
+finished, a last `event: done` carries its status (`{"status": "succeeded"}`).
+`?stream=stdout&after_chunk=N` resumes one stream after chunk `N`. Browsers
+read it with `fetch`, which can send `Authorization: Bearer`; `EventSource`
+cannot. The web app's job page does this, and falls back to polling
+`GET /jobs/{public_id}/logs` when the stream fails.
+
+## Pipelines
+
+Jobs can wait for each other. A job that waits stays `pending` until every job
+it depends on has succeeded; then it runs, with each dependency's artifacts
+copied into `${workdir}/inputs/<name>/` (the step's name, or the dependency's
+public id). If a dependency fails, is cancelled or times out, the jobs after
+it are cancelled, with the reason in their `failure_reason`. Waiting jobs
+never take a worker's free slots.
+
+### `POST /pipelines`
+
+```json
+{"steps": [
+  {"name": "prepare", "tool_slug": "make-data", "input_json": {"n": 100}},
+  {"name": "fit", "tool_slug": "fit-model", "after": ["prepare"],
+   "input_json": {"data": "inputs/prepare/data.csv"}},
+  {"name": "report", "tool_slug": "report", "after": ["prepare", "fit"]}
+]}
+```
+
+Checked before any job is made: unique step names, steps that exist in
+`after`, no cycle, and each step's inputs against its tool's schema.
+**Response `201`**: `{"jobs": {"prepare": "1a2b3c4d", "fit": "…", "report": "…"}}`.
+
+### `depends_on` on `POST /jobs`
+
+`{"tool_slug": "fit-model", "depends_on": ["1a2b3c4d"]}`: the job waits for
+those jobs, which must exist (`404`) and be the caller's own (`403`, admins
+excepted). It can only name jobs that already exist, so it cannot make a
+cycle.
+
+### `GET /jobs/{public_id}/ro-crate`
+
+A finished job's provenance as a zip [RO-Crate](https://www.researchobject.org/ro-crate/)
+(RO-Crate 1.1, the [Process Run Crate](https://w3id.org/ro/wfrun/process/0.5)
+profile): `ro-crate-metadata.json`, the outputs in `outputs/` and the logs in
+`logs/`. The metadata describes the run (a `CreateAction`): the tool and its
+version, the environment's lock file hash (env-script tools), each input, each
+output with its SHA-256, the start and end times, whether it succeeded (and
+the error if not) and who ran it. `RO_CRATE_LICENSE` sets the crate's licence.
+A job that has not finished gets `409`. The job page offers it as "Download
+provenance".
+
+To archive or cite a run, deposit the zip as it is: Zenodo and WorkflowHub
+accept RO-Crates, and the metadata travels with the files. The crates pass
+the RO-Crate validator (`rocrate-validator validate -p process-run-crate-0.5`).
+
+### `GET /jobs/{public_id}/dependencies`
+
+`{"depends_on": [{"alias": "prepare", "job": {…}}], "needed_by": [{…}]}`
+
+---
+
+## Sweeps
+
+A sweep runs one tool over a grid of inputs as a group of jobs. Any logged-in
+user can start one; its owner (or an admin) cancels or retries it.
+
+### `POST /sweeps`
+
+```json
+{
+  "tool_slug": "example-env-script",
+  "name": "values by label",
+  "inputs": {"label": "run"},
+  "grid": {"values": ["1,2,3", "4,5,6"], "label": ["a", "b"]}
+}
+```
+
+`inputs` go to every job; `grid` adds one value of each input, one job per
+combination (here 4). Instead of `grid`, `input_sets` lists each job's
+inputs. Every job's inputs are checked against the tool's schema first; one
+failure is `422` with each problem's path (e.g. `grid.2.values`), and no job
+is created. `MAX_SWEEP_SIZE` (default 1000) limits the number of jobs.
+**Response `201`**: the sweep, with `total` and `counts` by status.
+
+### `GET /sweeps`, `GET /sweeps/{public_id}`
+
+The sweeps, newest first; one sweep with what was asked for (`spec_json`)
+and its jobs.
+
+### `POST /sweeps/{public_id}/cancel`, `POST /sweeps/{public_id}/retry`
+
+Cancel the sweep's waiting and running jobs; retry each failed, cancelled or
+timed-out job once (the new jobs join the sweep). They answer with the
+number of jobs: `{"cancelled": 3}`, `{"retried": 2}`.
 
 ---
 

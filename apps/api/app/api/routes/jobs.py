@@ -15,12 +15,14 @@ from app.api.deps import Principal, require_user
 from app.core.errors import AppError
 from app.db.session import get_db
 from app.models.artifact import Artifact
-from app.models.job import Job, JobEvent, JobInput, JobResult
+from app.models.job import Job, JobDependency, JobEvent, JobInput, JobResult
 from app.schemas.artifact import ArtifactRead
 from app.schemas.common import Page, PageMeta, SuccessResponse
 from app.schemas.job import (
+    DependencyRead,
     JobCancel,
     JobCreate,
+    JobDependencies,
     JobEventRead,
     JobInputRead,
     JobLogRead,
@@ -30,7 +32,7 @@ from app.schemas.job import (
     JobSummary,
     StreamTypeFilter,
 )
-from app.services import audit_service, job_service, log_service
+from app.services import audit_service, job_service, log_service, ro_crate, stats_service
 
 # Every route needs a login; a user may cancel or retry only their own jobs.
 router = APIRouter(prefix="/jobs", tags=["jobs"], dependencies=[Depends(require_user)])
@@ -94,6 +96,22 @@ def list_jobs(
     )
 
 
+@router.get(
+    "/stats",
+    summary="Job statistics",
+    description=(
+        "For the dashboard: jobs per day by status, the success rate of finished jobs, "
+        "run times by tool (from the latest 5000 finished jobs) and the queue now."
+    ),
+)
+def get_job_stats(
+    days: int = Query(14, ge=1, le=366, description="Days, ending today (UTC)."),
+    tool: str | None = Query(None, description="Only this tool's jobs (its slug)."),
+    db: Session = Depends(get_db),
+) -> dict:
+    return stats_service.job_stats(db, days=days, tool_slug=tool)
+
+
 @router.post(
     "",
     response_model=JobRead,
@@ -108,11 +126,14 @@ def submit_job(
     body: JobCreate, db: Session = Depends(get_db), user: Principal = Depends(require_user)
 ) -> JobRead:
     """Submit a new computation job for the specified tool, owned by the caller."""
+    for dep in job_service.resolve_jobs(db, body.depends_on or []):
+        _check_owner(dep, user)
     try:
         job = job_service.submit_job(
             db=db,
             tool_slug=body.tool_slug,
             user_id=user.id,
+            depends_on=body.depends_on,
             input_json=body.input_json,
             submit_source=body.submit_source,
             timeout_seconds=body.timeout_seconds,
@@ -177,6 +198,60 @@ def retry_job(
         raise
     audit_service.record(db, user, "job.retry", "job", new_job.public_id, {"retry_of": public_id})
     return JobRead.model_validate(new_job)
+
+
+@router.get(
+    "/{public_id}/ro-crate",
+    summary="The job's provenance as an RO-Crate (zip)",
+    responses={
+        200: {"content": {"application/zip": {}}, "description": "The RO-Crate"},
+        409: {"description": "The job has not finished"},
+    },
+)
+def get_job_ro_crate(public_id: str, db: Session = Depends(get_db)) -> StreamingResponse:
+    """A zip RO-Crate (Process Run Crate profile) of a finished job: its inputs, the
+    tool and its environment's lock hash, its outputs with their SHA-256, its logs,
+    its times and who ran it."""
+    job = _get_job_or_404(public_id, db)
+    crate = ro_crate.build(db, job)
+
+    def chunks():
+        try:
+            while chunk := crate.read(1 << 16):
+                yield chunk
+        finally:
+            crate.close()
+
+    return StreamingResponse(
+        chunks(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{public_id}-ro-crate.zip"'},
+    )
+
+
+@router.get(
+    "/{public_id}/dependencies",
+    response_model=JobDependencies,
+    summary="What a job waits for, and what waits for it",
+)
+def get_job_dependencies(public_id: str, db: Session = Depends(get_db)) -> JobDependencies:
+    job = _get_job_or_404(public_id, db)
+    links = db.query(JobDependency).filter(JobDependency.job_id == job.id).all()
+    depends_on = [
+        DependencyRead(
+            alias=link.alias, job=JobSummary.model_validate(db.get(Job, link.depends_on_id))
+        )
+        for link in links
+    ]
+    after = (
+        db.query(Job)
+        .join(JobDependency, JobDependency.job_id == Job.id)
+        .filter(JobDependency.depends_on_id == job.id)
+        .all()
+    )
+    return JobDependencies(
+        depends_on=depends_on, needed_by=[JobSummary.model_validate(j) for j in after]
+    )
 
 
 @router.get(
@@ -262,13 +337,18 @@ def get_job_logs(
 async def stream_job_logs(
     public_id: str,
     stream: StreamTypeFilter | None = Query(None, description="Filter to a specific stream."),
+    after_chunk: int | None = Query(
+        None, ge=-1, description="With stream: resume after this chunk_index."
+    ),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
     """Stream log chunks via Server-Sent Events (SSE).
 
     The client should set ``Accept: text/event-stream`` and handle reconnection.
     Each SSE ``data:`` line contains a JSON-serialised :class:`JobLogRead` object.
-    A final ``event: done`` message is sent when the job finishes.
+    A final ``event: done`` message, with the job's status, is sent when the
+    job finishes. Browsers read it with ``fetch`` (which can send the login
+    token; ``EventSource`` cannot).
 
     Per-stream cursors are maintained so that when multiple streams (stdout, stderr,
     system) are active simultaneously, no chunks are skipped or re-sent across
@@ -284,6 +364,8 @@ async def stream_job_logs(
     # cross-stream cursor confusion (chunk_index is per job+stream_type).
     streams_to_poll = (stream,) if stream else _ALL_STREAMS
     last_chunks: dict[str, int] = {s: -1 for s in streams_to_poll}
+    if stream and after_chunk is not None:
+        last_chunks[stream] = after_chunk
 
     async def _event_generator():
         while True:
@@ -303,7 +385,7 @@ async def stream_job_logs(
                     last_chunks[s] = chunk.chunk_index
 
             if current_job.status in _TERMINAL:
-                yield "event: done\ndata: {}\n\n"
+                yield f'event: done\ndata: {{"status": "{current_job.status}"}}\n\n'
                 return
 
             await asyncio.sleep(_POLL_INTERVAL)

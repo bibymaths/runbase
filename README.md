@@ -1,3 +1,5 @@
+<img src="apps/web/public/logo.svg" width="56" height="56" alt="">
+
 # Runbase — Computation-Job Platform
 
 A modular platform for submitting, tracking, and managing computation jobs backed by pluggable algorithm tools. Runbase provides a tool registry, job execution engine with pluggable runners and schedulers, artifact management, and a minimal web interface.

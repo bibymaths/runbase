@@ -90,3 +90,24 @@ def test_docs_and_release_workflows():
     assert "zensical build --strict" in docs and "actions/deploy-pages" in docs
     release = (GITHUB / "workflows" / "release.yml").read_text()
     assert "tags:" in release and '"v*"' in release
+
+
+def test_compose_runs_the_whole_stack():
+    """infra/docker-compose.yml: PostgreSQL, the API, a worker and the web app (#50)."""
+    compose = (REPO / "infra" / "docker-compose.yml").read_text()
+    services = re.findall(r"^  ([a-z]+):$", compose.split("\nvolumes:")[0], flags=re.M)
+    assert services == ["db", "api", "worker", "web"]
+    # The API and the worker share the jobs' working folders and artifacts.
+    assert compose.count("- storage:/data/storage") == 2
+    assert "python -m app.workers" in compose.replace('", "', " ")
+    assert "schema.sql" not in compose
+
+
+def test_images_leave_local_files_out():
+    """Local virtualenvs and node_modules never end up in an image."""
+    root = (REPO / ".dockerignore").read_text().splitlines()
+    api = (REPO / "apps" / "api" / ".dockerignore").read_text().splitlines()
+    assert ".venv" in root and "node_modules" in root
+    assert ".venv" in api  # the API image's build context is apps/api
+    assert (REPO / "apps" / "api" / "Dockerfile").is_file()
+    assert (REPO / "apps" / "web" / "Dockerfile").is_file()

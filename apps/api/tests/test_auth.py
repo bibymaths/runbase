@@ -139,6 +139,7 @@ def _records(db, owner_id: str) -> dict[str, str]:
     """A tool, a failed job of ``owner_id`` and an artifact, fresh for each case."""
     from app.models.artifact import Artifact
     from app.models.settings import AppSetting
+    from app.models.sweep import Sweep
 
     n = next(_n)
     tool = Tool(slug=f"auth-tool-{n}", name="T", runtime_type="python", install_mode="pypi")
@@ -147,6 +148,18 @@ def _records(db, owner_id: str) -> dict[str, str]:
     job = Job(tool_id=tool.id, user_id=owner_id, status="failed", public_id=f"a{n:07d}")
     db.add(job)
     db.flush()
+    sweep = Sweep(public_id=f"sw{n:07d}", tool_id=tool.id, user_id=owner_id)
+    db.add(sweep)
+    db.flush()
+    db.add(
+        Job(
+            tool_id=tool.id,
+            user_id=owner_id,
+            status="failed",
+            public_id=f"b{n:07d}",
+            sweep_id=sweep.id,
+        )
+    )
     art = Artifact(job_id=job.id, file_name="x.txt")
     setting = AppSetting(key=f"del{n}", value_json={"a": 1})
     target = auth.create_user(db, f"target{n}@example.org", PASSWORD, "user")
@@ -157,6 +170,7 @@ def _records(db, owner_id: str) -> dict[str, str]:
         "job": job.public_id,
         "artifact": art.id,
         "target": target.id,
+        "sweep": sweep.public_id,
         "n": str(n),
     }
 
@@ -170,6 +184,21 @@ WRITES = [
     ("POST", "/tools/{tool}/versions", {"version_label": "1.0"}, "admin", "tool.version.create"),
     ("POST", "/jobs", {"tool_slug": "{tool}"}, "user", "job.submit"),
     ("POST", "/jobs/{job}/retry", None, "user", "job.retry"),
+    ("POST", "/sweeps", {"tool_slug": "{tool}", "grid": {"x": [1, 2]}}, "user", "sweep.submit"),
+    ("POST", "/sweeps/{sweep}/cancel", None, "user", "sweep.cancel"),
+    (
+        "POST",
+        "/pipelines",
+        {
+            "steps": [
+                {"name": "a", "tool_slug": "{tool}"},
+                {"name": "b", "tool_slug": "{tool}", "after": ["a"]},
+            ]
+        },
+        "user",
+        "pipeline.submit",
+    ),
+    ("POST", "/sweeps/{sweep}/retry", None, "user", "sweep.retry"),
     ("DELETE", "/artifacts/{artifact}", None, "admin", "artifact.delete"),
     ("PUT", "/preferences", {"theme": "dark"}, "user", "preferences.update"),
     ("DELETE", "/preferences", None, "user", "preferences.reset"),
@@ -194,6 +223,8 @@ def _fill(value, ids):
         return value.format(**ids)
     if isinstance(value, dict):
         return {k: _fill(v, ids) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_fill(v, ids) for v in value]
     return value
 
 
@@ -255,7 +286,7 @@ def test_submitted_jobs_belong_to_their_user(anon, make_user, db):
 
 def test_admin_reads_need_the_admin_role(anon, make_user):
     headers = _headers(anon, make_user())
-    for path in ("/admin/stats", "/admin/settings", "/admin/users"):
+    for path in ("/admin/stats", "/admin/settings", "/admin/users", "/admin/audit-logs"):
         assert anon.get(path, headers=headers).status_code == 403, path
 
 
@@ -418,3 +449,12 @@ def test_create_user_script(tmp_path):
     assert row[0] == "admin" and row[1].startswith("scrypt$")
     assert run("--email", "ada@example.org", "--role", "admin").returncode != 0
     assert run("--email", "bob@example.org", pw="short").returncode != 0
+
+
+def test_a_user_cannot_touch_another_users_sweep(anon, make_user, db):
+    owner, other, admin = make_user(), make_user(), make_user("admin")
+    ids = _records(db, owner_id=owner.id)
+    url = f"/sweeps/{ids['sweep']}"
+    assert anon.post(f"{url}/cancel", headers=_headers(anon, other)).status_code == 403
+    assert anon.post(f"{url}/retry", headers=_headers(anon, other)).status_code == 403
+    assert anon.post(f"{url}/retry", headers=_headers(anon, admin)).status_code == 200

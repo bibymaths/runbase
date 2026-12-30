@@ -12,19 +12,22 @@ Runners implement the `BaseRunner` template-method pattern defined in `app/runne
 
 ```mermaid
 flowchart TD
-    A[BaseRunner.run] --> B[Load job & tool from DB]
-    B --> C["transition_status → running"]
+    A["BaseRunner.run(job)"] --> B[Load the job and tool]
+    B --> C["queued → running"]
     C --> D[prepare_workdir]
-    D --> E[render_command]
-    E --> F[Execute subprocess]
-    F --> G[Stream logs via queue.Queue]
-    G --> H{Exit code?}
-    H -->|0| I[collect_artifacts]
-    I --> J["transition_status → succeeded"]
-    J --> K[record_result]
-    H -->|non-zero| L["transition_status → failed"]
-    H -->|timeout| M["transition_status → timed_out"]
-    F --> N[Drain log queue after join]
+    D --> E["environment_info + render_command"]
+    E -->|"the tool cannot be run"| X["→ failed, with the reason"]
+    E --> F["Run the command: no shell, sanitised environment,<br/>resource limits, the job's timeout"]
+    F --> G[Log chunks through a queue]
+    G --> H{How did it end?}
+    H -->|exit code 0| I[collect_artifacts → storage]
+    I --> J["→ succeeded, result"]
+    H -->|non-zero| L["→ failed, exit code"]
+    H -->|timeout| M["→ timed_out"]
+    J --> K[After-job hooks, once]
+    L --> K
+    M --> K
+    X --> K
 ```
 
 ### Template methods
@@ -236,6 +239,32 @@ A job that ended between two polls still passes through `running`, so its
 start time is set. A state not in the table is logged and the job is left
 alone.
 
+One job through SLURM:
+
+```mermaid
+sequenceDiagram
+    participant DB
+    participant W as Worker (login node)
+    participant S as SLURM
+    participant N as Compute node
+
+    W->>DB: a pending job
+    W->>W: working folder, .slurm/job.sbatch
+    W->>S: sbatch --parsable job.sbatch
+    S-->>W: 1234
+    W->>DB: scheduler_job_id = 1234, → queued
+    S->>N: runs job.sbatch (in the shared working folder)
+    loop every poll
+        W->>S: squeue --jobs 1234
+        S-->>W: PENDING / RUNNING (→ running)
+    end
+    N-->>S: exit code
+    W->>S: sacct --jobs 1234 (no longer in squeue)
+    S-->>W: COMPLETED|0:0
+    W->>DB: logs from .slurm/, artifacts, → succeeded, result
+    W->>W: after-job hooks
+```
+
 **When SLURM cannot be reached** (a command is missing, times out, or reports
 that it cannot contact the controller), nothing changes: pending jobs stay
 pending, with one `slurm.unreachable` event on each, and submitted jobs keep
@@ -247,6 +276,18 @@ invalid account, say) fails the job with SLURM's message.
 The tests (`tests/test_slurm.py`) use fake `sbatch`, `squeue`, `sacct` and
 `scancel` commands on `PATH`; the fake `sbatch` runs the script itself. No
 cluster is needed.
+
+---
+
+## Dependencies between jobs
+
+Before each poll, the scheduler (local or SLURM, and `--batch`) cancels the
+pending jobs whose dependency failed, was cancelled or timed out, with the
+jobs after them, and then takes only pending jobs whose dependencies have all
+succeeded (`app/services/dependencies.py`). A runner copies each dependency's
+artifacts from the storage into `<workdir>/inputs/<alias>/` before the
+command runs, so a command reads them as `${workdir}/inputs/<alias>/<file>`.
+See [Pipelines](api-reference.md#pipelines).
 
 ---
 
@@ -349,6 +390,10 @@ stateDiagram-v2
     running --> cancelled : cancel_job()
     running --> timed_out : timeout exceeded
 ```
+
+A retry (`POST /jobs/{id}/retry`, for `failed`, `cancelled` and `timed_out`
+jobs) does not change the job: it makes a new `pending` job with the same
+inputs, checked against the tool's current schema.
 
 **Timestamp mapping:**
 

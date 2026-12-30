@@ -8,32 +8,38 @@ Runbase follows a layered architecture with clear separation between the API sur
 
 ```mermaid
 graph TB
-    subgraph Frontend
-        WEB[Next.js App]
+    Browser["Browser<br/>(web app, a token in local storage)"]
+
+    subgraph API["API (FastAPI, apps/api)"]
+        ROUTES["Routes<br/>login and roles on every route"]
+        SERVICES["Services<br/>jobs, tools, input checks, audit log"]
     end
 
-    subgraph API["FastAPI Backend"]
-        ROUTES[Routes]
-        SERVICES[Services]
-        REPOS[Repositories]
-        RUNNERS[Runners]
-        SCHED[Scheduler]
+    subgraph Worker["Worker (python -m app.workers)"]
+        SCHED["Scheduler<br/>local thread pool, or SLURM"]
+        RUNNERS["Runner for the tool<br/>(registry: pypi, submodule, binary, env-script)"]
+        HOOKS["After-job hooks"]
     end
 
-    subgraph Storage
-        PG[(PostgreSQL)]
-        FS[Local filesystem]
-    end
+    DB[("Database<br/>SQLite file or PostgreSQL")]
+    WORK["Working folders<br/>(ARTIFACT_STORAGE_ROOT, local)"]
+    STORE["Artifact storage<br/>local files or S3"]
+    SLURM["SLURM cluster<br/>(sbatch, squeue, sacct, scancel)"]
 
-    WEB -->|HTTP / SSE| ROUTES
-    ROUTES --> SERVICES
-    SERVICES --> REPOS
-    REPOS --> PG
-    SERVICES --> RUNNERS
-    RUNNERS --> FS
+    Browser -->|"HTTP + Bearer token, log stream"| ROUTES
+    ROUTES --> SERVICES --> DB
+    SERVICES -->|downloads| STORE
+    SCHED -->|"polls pending jobs"| DB
     SCHED --> RUNNERS
-    SCHED --> SERVICES
+    SCHED -.->|"SCHEDULER=slurm"| SLURM
+    RUNNERS -->|"runs the command, no shell"| WORK
+    RUNNERS -->|"logs, status, result"| DB
+    RUNNERS -->|"kept outputs"| STORE
+    RUNNERS --> HOOKS
 ```
+
+The API never runs a tool: it records the job, and a worker process (or
+SLURM, through the worker) runs it. Both share the database and the storage.
 
 ---
 
@@ -87,33 +93,35 @@ See [Execution Backend](execution-backend.md) for scheduler details.
 
 ## Request flow
 
-A typical job submission follows this path:
+A job from submission to its outputs:
 
 ```mermaid
 sequenceDiagram
     participant Client
-    participant Routes
-    participant JobService
-    participant Scheduler
-    participant Runner
+    participant API as API (routes, services)
     participant DB
+    participant Worker as Worker (scheduler)
+    participant Runner as Runner for the tool
+    participant Store as Storage
 
-    Client->>Routes: POST /jobs {tool_slug, input_json}
-    Routes->>JobService: submit_job(db, tool_slug, input_json)
-    JobService->>DB: Create Job + JobInput + JobEvent
-    JobService-->>Routes: Job (status=pending)
-    Routes-->>Client: 201 Created
+    Client->>API: POST /jobs {tool_slug, input_json}<br/>Authorization: Bearer
+    API->>API: check the token and role (user)
+    API->>API: check input_json against the tool's input schema
+    API->>DB: job (pending), inputs, event, audit row
+    API-->>Client: 201 Created
 
-    Note over Scheduler: Poll loop picks up pending job
-
-    Scheduler->>JobService: transition_status(job, "queued")
-    Scheduler->>Runner: execute(job_id, db_url)
-    Runner->>JobService: transition_status(job, "running")
-    Runner->>Runner: Subprocess execution
-    Runner->>DB: Write JobLog chunks (stdout/stderr)
-    Runner->>DB: Collect artifacts
-    Runner->>JobService: transition_status(job, "succeeded")
-    Runner->>JobService: record_result(job, summary, metrics)
+    Note over Worker: the poll loop finds the pending job
+    Worker->>DB: pending → queued
+    Worker->>Runner: runner_for(tool).run(job)
+    Runner->>DB: queued → running
+    Runner->>Runner: prepare the working folder, render the command,<br/>record the environment (env-script: lock hash)
+    Runner->>Runner: run it: sanitised environment, limits, timeout
+    Runner->>DB: log chunks (stdout, stderr), as they come
+    Runner->>Store: kept outputs (artifact rules)
+    Runner->>DB: succeeded / failed / timed_out, result
+    Runner->>Runner: after-job hooks (events on the job)
+    Client->>API: GET /jobs/{id}/logs/stream
+    API-->>Client: log chunks, then "done"
 ```
 
 ---

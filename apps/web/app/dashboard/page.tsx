@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { JobsPerDay, RunTimes, type JobStats } from "@/components/charts/job-charts";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Job, PageResponse } from "@/types";
@@ -51,24 +52,20 @@ export default function DashboardPage() {
     queryFn: () => api.getJobs({ per_page: "10" }),
   });
   const { data: healthData } = useQuery({
-    queryKey: ["admin-health"],
-    queryFn: api.getAdminHealth,
+    queryKey: ["health"],
+    queryFn: api.getHealth,
     retry: false,
   });
-  const { data: queueData } = useQuery({
-    queryKey: ["queue-depth"],
-    queryFn: api.getQueueDepth,
-    retry: false,
+  const { data: stats } = useQuery({
+    queryKey: ["job-stats", 14],
+    queryFn: () => api.getJobStats({ days: "14" }) as Promise<JobStats>,
+    refetchInterval: 30_000,
   });
 
   const page = jobsData as PageResponse<Job> | undefined;
   const jobs = page?.items ?? [];
   const health = healthData as Record<string, string> | undefined;
-  const queue = queueData as Record<string, number> | undefined;
-
-  const succeeded = jobs.filter((j) => j.status === "succeeded").length;
-  const failed = jobs.filter((j) => j.status === "failed").length;
-  const running = jobs.filter((j) => j.status === "running").length;
+  const rate = stats?.success_rate;
 
   return (
     <div className="space-y-10">
@@ -90,18 +87,35 @@ export default function DashboardPage() {
           accent={health?.status === "ok"}
         />
         <StatCard
-          label="Running"
-          value={queue?.running ?? running}
+          label="Waiting · running"
+          value={stats ? `${stats.queue.pending + stats.queue.queued} · ${stats.queue.running}` : "—"}
           icon={Cpu}
         />
         <StatCard
-          label="Succeeded (recent)"
-          value={succeeded}
+          label="Success rate (14 d)"
+          value={rate === null || rate === undefined ? "—" : `${Math.round(rate * 100)} %`}
           icon={CheckCircle2}
           accent
         />
-        <StatCard label="Failed (recent)" value={failed} icon={XCircle} />
+        <StatCard label="Finished (14 d)" value={stats?.finished ?? "—"} icon={XCircle} />
       </div>
+
+      {stats && (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <section className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 lg:col-span-2">
+            <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+              Jobs per day
+            </h2>
+            <JobsPerDay stats={stats} />
+          </section>
+          <section className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+            <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+              Run times by tool
+            </h2>
+            <RunTimes stats={stats} />
+          </section>
+        </div>
+      )}
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">

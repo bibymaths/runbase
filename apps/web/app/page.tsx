@@ -1,87 +1,65 @@
 import Link from "next/link";
-import { ArrowRight, Cpu, FlaskConical, Settings2, ShieldCheck } from "lucide-react";
+import { RunTrace } from "@/components/brand/run-trace";
 import { projectName } from "@/lib/project";
 
-const MODULES = [
+const FACTS = [
   {
-    href: "/dashboard",
-    label: "Dashboard",
-    desc: "Overview of system status and recent activity",
-    icon: FlaskConical,
+    term: "Runs where you already are",
+    detail:
+      "A SQLite file and no Docker by default. Jobs run on this machine's workers or on a SLURM cluster.",
   },
   {
-    href: "/jobs",
-    label: "Jobs",
-    desc: "Submit, monitor, and retrieve computation job results",
-    icon: Cpu,
+    term: "Every run on record",
+    detail:
+      "Logs as they arrive, outputs with their checksums, the environment's lock file, and who did what.",
   },
   {
-    href: "/tools",
-    label: "Tools",
-    desc: "Browse and run available computation tools",
-    icon: Settings2,
-  },
-  {
-    href: "/admin",
-    label: "Admin",
-    desc: "System health, queue depth, and operations",
-    icon: ShieldCheck,
+    term: "Grows without forking",
+    detail:
+      "Run scripts inside pixi or uv environments, and add hooks that act on finished jobs.",
   },
 ];
 
 export default function HomePage() {
   return (
-    <div className="max-w-xl">
-      <p className="text-xs font-medium uppercase tracking-widest text-accent-500">
-        Computation Platform
-      </p>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight leading-tight">
-        {projectName}
+    <div className="max-w-3xl">
+      <h1 className="mt-4 max-w-[16ch] text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
+        Run your tools as tracked jobs.
       </h1>
-      <p className="mt-5 text-base text-[hsl(var(--muted-foreground))] leading-relaxed">
-        Submit computation jobs, monitor execution, view logs, and retrieve
-        results. Supports Python and C++ tools with a clean, extensible API.
+      <p className="mt-6 max-w-[60ch] text-lg leading-relaxed text-[hsl(var(--muted-foreground))]">
+        {projectName} queues each run, executes it here or on your cluster, and keeps its
+        logs, its outputs and the exact environment it ran in.
       </p>
 
-      <div className="mt-8 flex gap-3">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-2 rounded-md bg-accent-500 px-4 py-2 text-sm font-medium text-white hover:bg-accent-600 transition-colors"
-        >
-          Open Dashboard <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+      <div className="mt-8 flex flex-wrap gap-3">
         <Link
           href="/jobs/new"
-          className="inline-flex items-center gap-2 rounded-md border border-[hsl(var(--border))] px-4 py-2 text-sm font-medium hover:border-accent-400 transition-colors"
+          className="inline-flex items-center rounded-md bg-accent-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2"
         >
-          Submit a Job
+          Submit a job
+        </Link>
+        <Link
+          href="/tools"
+          className="inline-flex items-center rounded-md border border-[hsl(var(--border))] px-5 py-2.5 text-sm font-medium transition-colors hover:border-accent-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+        >
+          Browse tools
         </Link>
       </div>
 
-      <div className="mt-16 space-y-px">
-        {MODULES.map(({ href, label, desc, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className="group flex items-center justify-between py-4 border-b border-[hsl(var(--border))] hover:border-accent-400 transition-colors"
-          >
-            <div className="flex items-center gap-3">
-              <Icon className="h-4 w-4 text-[hsl(var(--muted-foreground))] group-hover:text-accent-500 transition-colors" />
-              <div>
-                <span className="text-sm font-medium group-hover:text-accent-500 transition-colors">
-                  {label}
-                </span>
-                <span className="ml-3 text-sm text-[hsl(var(--muted-foreground))]">
-                  {desc}
-                </span>
-              </div>
-            </div>
-            <span className="text-[hsl(var(--muted-foreground))] group-hover:text-accent-500 transition-colors text-sm">
-              →
-            </span>
-          </Link>
-        ))}
+      <div className="mt-16 text-[hsl(var(--foreground))]">
+        <RunTrace />
       </div>
+
+      <dl className="mt-14 grid gap-8 border-t border-[hsl(var(--border))] pt-10 sm:grid-cols-3">
+        {FACTS.map(({ term, detail }) => (
+          <div key={term}>
+            <dt className="font-medium">{term}</dt>
+            <dd className="mt-2 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
+              {detail}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

@@ -58,6 +58,7 @@ class ToolSummary(BaseModel):
     name: str
     description: str | None = None
     runtime_type: str
+    install_mode: str | None = None
     version: str | None = None
     is_active: bool = True
 
