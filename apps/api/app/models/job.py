@@ -63,6 +63,8 @@ class Job(Base):
     exit_code: Mapped[int | None] = mapped_column(Integer)
     failure_reason: Mapped[str | None] = mapped_column(Text)
     scheduler_name: Mapped[str | None] = mapped_column(String(100))
+    # The scheduler's own id for the job, e.g. the SLURM job id from sbatch.
+    scheduler_job_id: Mapped[str | None] = mapped_column(String(100))
     runner_host: Mapped[str | None] = mapped_column(String(200))
     seashells_session_url: Mapped[str | None] = mapped_column(Text)
 

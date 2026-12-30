@@ -114,6 +114,8 @@ reads `infra/.env` at build time. Real environment variables win over both.
 | `JWT_EXPIRE_MINUTES` | `480` | How long a login lasts |
 | `ADMIN_USERNAME` | empty | `single-user`: the admin; `jwt`: the first admin, created at start-up |
 | `ADMIN_PASSWORD` | empty | Their password (12+ characters) |
+| `SCHEDULER` | `local` | Where the worker runs jobs: `local` or `slurm` |
+| `SLURM_PARTITION`, `SLURM_ACCOUNT`, `SLURM_QOS`, `SLURM_TIME`, `SLURM_MEM`, `SLURM_CPUS_PER_TASK` | empty | Options for every SLURM job; empty ones are left to the cluster |
 | `ENV_FILE` | `infra/.env` and `apps/api/.env` | Which `.env` files the API reads, separated by `:`; empty for none |
 
 ### Production
@@ -233,7 +235,7 @@ For production, replace with an S3-compatible backend using the same interface. 
 ### Worker deployment
 
 - Run workers as separate processes or containers.
-- For HPC: configure `RUNNER_TYPE=slurm` and implement the SLURM adapter with real `sbatch` calls.
+- For HPC: set `SCHEDULER=slurm` and the `SLURM_*` options your cluster needs, and run the worker on a login node ([Execution backend](execution-backend.md#slurm-scheduler)).
 - For cloud: adapt the scheduler to use a message queue (SQS, Redis, etc.).
 
 ### Frontend deployment

@@ -82,7 +82,7 @@ docs/                   This documentation (Zensical)
 :   A backend that prepares and executes a tool. Four built-in types: local process, PyPI package, git submodule, C++ binary.
 
 **Scheduler**
-:   Dispatches jobs to runners. Ships with a local thread-pool scheduler and a SLURM adapter stub.
+:   Dispatches jobs to runners. Ships with a local thread-pool scheduler and a SLURM scheduler (`sbatch`, `squeue`, `sacct`, `scancel`).
 
 **Artifact**
 :   An output file produced by a job, stored with metadata (MIME type, size, SHA-256) and downloadable via the API.

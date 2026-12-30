@@ -87,6 +87,23 @@ class Settings(BaseSettings):
     worker_poll_interval: float = Field(2.0, gt=0)
     batch_size: int = Field(10, gt=0)
 
+    # Where the worker runs jobs: local (in its own processes) or slurm (sbatch;
+    # the worker then needs sbatch, squeue, sacct and scancel on PATH, and a
+    # filesystem it shares with the compute nodes for ARTIFACT_STORAGE_ROOT).
+    scheduler: Literal["local", "slurm"] = "local"
+    # SLURM options for every job, each left out of the batch script when
+    # empty (the cluster's defaults then apply). A tool's resource_defaults_json
+    # overrides them: partition, account, qos, time, memory_mb, cpu.
+    slurm_partition: str = ""
+    slurm_account: str = ""
+    slurm_qos: str = ""
+    # Time limit as SLURM takes it (minutes, or D-HH:MM:SS). Empty: the job's
+    # own timeout (DEFAULT_JOB_TIMEOUT unless the job names one).
+    slurm_time: str = ""
+    # Memory per node as SLURM takes it, e.g. 4G.
+    slurm_mem: str = ""
+    slurm_cpus_per_task: str = ""
+
     # Seashells live terminal streaming of job output (sends it to that server).
     seashells_enabled: bool = False
     seashells_url: str = "https://seashells.io"

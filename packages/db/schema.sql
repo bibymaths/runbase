@@ -251,4 +251,10 @@ CREATE INDEX ix_audit_logs_action ON audit_logs (action);
 
 UPDATE alembic_version SET version_num='0002_audit_log' WHERE alembic_version.version_num = '0001_baseline';
 
+-- Running upgrade 0002_audit_log -> 0003_scheduler_job_id
+
+ALTER TABLE jobs ADD COLUMN scheduler_job_id VARCHAR(100);
+
+UPDATE alembic_version SET version_num='0003_scheduler_job_id' WHERE alembic_version.version_num = '0002_audit_log';
+
 COMMIT;

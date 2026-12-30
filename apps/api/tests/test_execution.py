@@ -505,33 +505,6 @@ class TestLocalScheduler:
         scheduler.shutdown(wait=False)
 
 
-# ── SLURM Adapter ──────────────────────────────────────────────────────────
-
-
-class TestSlurmAdapter:
-    def test_heartbeat(self) -> None:
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://", partition="gpu")
-        hb = adapter.heartbeat()
-        assert hb["scheduler"] == "slurm"
-        assert hb["partition"] == "gpu"
-        assert "stub" in hb["status"]
-
-    def test_enqueue_logs(self) -> None:
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://")
-        # Should not raise — just logs
-        adapter.enqueue("test-job-123")
-
-    def test_poll_logs(self) -> None:
-        from app.schedulers.slurm_adapter import SlurmAdapter
-
-        adapter = SlurmAdapter(db_url="sqlite://")
-        adapter.poll()
-
-
 # ── API Route Integration ───────────────────────────────────────────────────
 
 

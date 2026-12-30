@@ -79,7 +79,7 @@ See [Execution Backend](execution-backend.md) for the full runner lifecycle.
 
 ### Schedulers (`app/schedulers/`)
 
-Job dispatch orchestrators. The local scheduler uses a `ThreadPoolExecutor`; the SLURM adapter generates `sbatch` commands for HPC clusters.
+Job dispatch orchestrators. The local scheduler uses a `ThreadPoolExecutor`; the SLURM scheduler submits jobs with `sbatch` and follows them with `squeue` and `sacct` (`SCHEDULER=slurm`).
 
 See [Execution Backend](execution-backend.md) for scheduler details.
 
