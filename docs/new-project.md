@@ -56,8 +56,7 @@ uv run uvicorn app.main:app --reload --port 8000   # migrates the database
 ```
 
 ```bash
-cd apps/web                       # in a second terminal
-npm ci
+npm ci                            # in a second terminal, from the repository root
 npm run dev                       # http://localhost:3000
 ```
 

@@ -36,7 +36,7 @@ ruff format .
 Run before committing:
 
 ```bash
-cd apps/web
+# from the repository root
 npm run lint
 npm run typecheck
 ```
@@ -138,7 +138,7 @@ See [Tool Integration](tool-integration.md) for the full runner contract.
 6. **Run checks:**
 
 ```bash
-cd apps/web
+# from the repository root
 npm run typecheck
 npm run lint
 ```

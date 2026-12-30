@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@runbase/ui": "0.1.0",
     "next": "15.2.9",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -33,5 +34,8 @@
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.4",
     "typescript": "^5.4.5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

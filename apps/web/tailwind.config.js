@@ -1,7 +1,12 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: 'class',
-  content: ['./app/**/*.{js,ts,jsx,tsx}', './components/**/*.{js,ts,jsx,tsx}'],
+  content: [
+    './app/**/*.{js,ts,jsx,tsx}',
+    './components/**/*.{js,ts,jsx,tsx}',
+    // The shared UI package.
+    '../../packages/ui/**/*.{ts,tsx}',
+  ],
   theme: {
     extend: {
       fontFamily: { sans: ['Ubuntu', 'system-ui', 'sans-serif'] },

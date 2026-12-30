@@ -3,8 +3,9 @@
 Runbase is a job-runner template: a FastAPI API (`apps/api`, synchronous
 SQLAlchemy) with a tool registry, jobs, logs and artifacts; a worker
 (`python -m app.workers`) that runs jobs through runners (`app/runners/`) and
-schedulers (`app/schedulers/`); and a Next.js web app (`apps/web`). SQLite by
-default, PostgreSQL optionally. Read `docs/architecture.md`,
+schedulers (`app/schedulers/`, local or SLURM); and a Next.js web app
+(`apps/web`, with `packages/ui` in an npm workspace). SQLite by default,
+PostgreSQL optionally. Read `docs/architecture.md`,
 `docs/execution-backend.md` and `docs/deployment.md` first.
 
 ## Rules
@@ -12,7 +13,7 @@ default, PostgreSQL optionally. Read `docs/architecture.md`,
 - **Tests first.** Write the failing test, then the change. Run the whole
   suite before pushing:
   `cd apps/api && uv run pytest -q && uv run ruff check . && uv run ruff format --check .`,
-  and in `apps/web` `npm run lint && npm run typecheck && npm run build`.
+  and from the root `npm run lint && npm run typecheck && npm run build`.
   The init script has its own tests: `pytest -q scripts/tests` from the root.
 - **No Docker needed.** Every test runs on SQLite with no environment
   variables (`tests/conftest.py` reads no `.env` file). PostgreSQL runs in CI
@@ -41,7 +42,7 @@ default, PostgreSQL optionally. Read `docs/architecture.md`,
   checks the example lists them all). Production requirements go in
   `Settings.production_problems()`.
 - **No new dependency without a reason** stated in the pull request; pin it
-  and commit the lock files (`apps/api/uv.lock`, `apps/web/package-lock.json`).
+  and commit the lock files (`apps/api/uv.lock` and the root `package-lock.json`).
 - **Commits:** Conventional Commits, one per issue where possible, with
   `Closes #N` in the pull request.
 - **Never** push to `main`, merge, tag, release or change repository

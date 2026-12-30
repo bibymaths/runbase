@@ -101,16 +101,13 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-    defaults:
-      run:
-        working-directory: apps/web
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+      # npm workspaces (packages/ui, apps/web): one lock file, at the root.
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -173,6 +170,5 @@ jobs:
         working-directory: apps/api
         run: uv sync --frozen --extra dev --python 3.12 && uv run pytest -q
       - name: The generated project's web app builds
-        working-directory: apps/web
         run: npm ci && npm run build
   # <<< template-only

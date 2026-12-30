@@ -58,8 +58,7 @@ API docs: <http://localhost:8000/docs>
 ### 2. Start the frontend
 
 ```bash
-cd apps/web
-npm install
+npm ci        # from the repository root (npm workspaces)
 npm run dev
 ```
 

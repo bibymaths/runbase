@@ -39,8 +39,7 @@ uv run ruff format --check .
 ### Frontend
 
 ```bash
-cd apps/web
-npm ci
+npm ci               # from the repository root (npm workspaces)
 npm run lint         # ESLint
 npm run typecheck    # TypeScript type checking
 npm run build        # production build
@@ -174,7 +173,7 @@ mypy 1.10.0 is included in dev dependencies but not yet enforced in CI.
 ### Frontend (ESLint)
 
 ```bash
-cd apps/web
+# from the repository root
 npm run lint
 ```
 

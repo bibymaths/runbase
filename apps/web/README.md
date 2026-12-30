@@ -5,13 +5,8 @@ Next.js frontend for the Runbase computation-job platform.
 ## Quick start
 
 ```bash
-cd apps/web
-npm install
-
-# Configure API URL
-
-# Start dev server
-npm run dev
+npm ci        # from the repository root (npm workspaces)
+npm run dev   # NEXT_PUBLIC_API_URL etc. come from infra/.env
 ```
 
 The app will be at <http://localhost:3000>.

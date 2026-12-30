@@ -194,10 +194,8 @@ The root layout (`app/layout.tsx`) provides:
 ## Build and development
 
 ```bash
-cd apps/web
-
-# Install dependencies
-npm install
+# From the repository root (npm workspaces: packages/ui and apps/web)
+npm ci
 
 # Set API URL
 

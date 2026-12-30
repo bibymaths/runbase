@@ -57,8 +57,7 @@ The API serves on [http://localhost:8000](http://localhost:8000) with interactiv
 ### 3. Start the frontend
 
 ```bash
-cd apps/web
-npm install
+npm ci        # from the repository root (npm workspaces)
 npm run dev
 ```
 
