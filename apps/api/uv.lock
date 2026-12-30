@@ -1715,6 +1715,7 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
     { name = "ruff" },
+    { name = "runbase-client" },
 ]
 postgres = [
     { name = "psycopg", extra = ["binary"] },
@@ -1742,10 +1743,22 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0.0" },
     { name = "python-multipart", specifier = ">=0.0.9" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.17" },
+    { name = "runbase-client", marker = "extra == 'dev'", editable = "../client" },
     { name = "sqlalchemy", specifier = ">=2.0.30" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.29.0" },
 ]
 provides-extras = ["postgres", "s3", "dev"]
+
+[[package]]
+name = "runbase-client"
+version = "0.1.0"
+source = { editable = "../client" }
+dependencies = [
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "httpx", specifier = ">=0.27" }]
 
 [[package]]
 name = "s3transfer"

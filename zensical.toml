@@ -16,6 +16,7 @@ nav = [
   { "Get started" = [
     { "Start a new project" = "new-project.md" },
     { "Deployment" = "deployment.md" },
+    { "Python client and CLI" = "client.md" },
   ] },
   { "Guides" = [
     { "Tool integration" = "tool-integration.md" },

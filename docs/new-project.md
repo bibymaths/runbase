@@ -137,6 +137,15 @@ its output and `GET /jobs/<public_id>/artifacts` the kept files, which
 `GET /artifacts/<id>/download` returns. The web app shows the same under
 **Jobs**.
 
+From Python or the shell, the client in `apps/client` does the same
+([Python client and CLI](client.md)):
+
+```bash
+pip install -e apps/client
+runbase login --url http://localhost:8000 --username ada@acme.example
+runbase submit hello -i name=world --follow
+```
+
 The dashboard then shows the job; its page, the output as it arrives:
 
 ![The dashboard: what is waiting and running, the success rate over 14 days, jobs per day by status and run times by tool](assets/screenshots/dashboard.png)
