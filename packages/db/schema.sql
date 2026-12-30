@@ -265,4 +265,34 @@ ALTER TABLE tools ADD CONSTRAINT ck_tools_install_mode CHECK (install_mode IN ('
 
 UPDATE alembic_version SET version_num='0004_env_script_install_mode' WHERE alembic_version.version_num = '0003_scheduler_job_id';
 
+-- Running upgrade 0004_env_script_install_mode -> 0005_sweeps
+
+CREATE TABLE sweeps (
+    id VARCHAR(36) NOT NULL,
+    public_id VARCHAR(12) NOT NULL,
+    name VARCHAR(200),
+    tool_id VARCHAR(36) NOT NULL,
+    user_id VARCHAR(36),
+    spec_json JSONB,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    PRIMARY KEY (id),
+    UNIQUE (public_id),
+    FOREIGN KEY(tool_id) REFERENCES tools (id) ON DELETE RESTRICT,
+    FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_sweeps_tool_id ON sweeps (tool_id);
+
+CREATE INDEX ix_sweeps_user_id ON sweeps (user_id);
+
+CREATE INDEX ix_sweeps_created_at ON sweeps (created_at);
+
+ALTER TABLE jobs ADD COLUMN sweep_id VARCHAR(36);
+
+ALTER TABLE jobs ADD CONSTRAINT fk_jobs_sweep_id_sweeps FOREIGN KEY(sweep_id) REFERENCES sweeps (id) ON DELETE SET NULL;
+
+CREATE INDEX ix_jobs_sweep_id ON jobs (sweep_id);
+
+UPDATE alembic_version SET version_num='0005_sweeps' WHERE alembic_version.version_num = '0004_env_script_install_mode';
+
 COMMIT;

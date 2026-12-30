@@ -14,6 +14,7 @@ class JobRead(BaseModel):
     id: str
     public_id: str = Field(..., description="Short 8-character public handle, e.g. 'a1b2c3d4'.")
     user_id: str | None = None
+    sweep_id: str | None = Field(None, description="The sweep the job belongs to, if any.")
     tool_id: str
     tool_version_id: str | None = None
     status: str = Field("pending", description="Current lifecycle status.")

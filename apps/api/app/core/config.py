@@ -132,6 +132,9 @@ class Settings(BaseSettings):
     # recorded as hook.timeout on the job (the job's status never changes).
     hook_timeout_seconds: int = Field(300, gt=0)
 
+    # The most jobs one sweep may create (POST /sweeps).
+    max_sweep_size: int = Field(1000, gt=0)
+
     # Seashells live terminal streaming of job output (sends it to that server).
     seashells_enabled: bool = False
     seashells_url: str = "https://seashells.io"

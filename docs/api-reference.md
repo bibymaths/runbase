@@ -428,6 +428,42 @@ read it with `fetch`, which can send `Authorization: Bearer`; `EventSource`
 cannot. The web app's job page does this, and falls back to polling
 `GET /jobs/{public_id}/logs` when the stream fails.
 
+## Sweeps
+
+A sweep runs one tool over a grid of inputs as a group of jobs. Any logged-in
+user can start one; its owner (or an admin) cancels or retries it.
+
+### `POST /sweeps`
+
+```json
+{
+  "tool_slug": "example-env-script",
+  "name": "values by label",
+  "inputs": {"label": "run"},
+  "grid": {"values": ["1,2,3", "4,5,6"], "label": ["a", "b"]}
+}
+```
+
+`inputs` go to every job; `grid` adds one value of each input, one job per
+combination (here 4). Instead of `grid`, `input_sets` lists each job's
+inputs. Every job's inputs are checked against the tool's schema first; one
+failure is `422` with each problem's path (e.g. `grid.2.values`), and no job
+is created. `MAX_SWEEP_SIZE` (default 1000) limits the number of jobs.
+**Response `201`**: the sweep, with `total` and `counts` by status.
+
+### `GET /sweeps`, `GET /sweeps/{public_id}`
+
+The sweeps, newest first; one sweep with what was asked for (`spec_json`)
+and its jobs.
+
+### `POST /sweeps/{public_id}/cancel`, `POST /sweeps/{public_id}/retry`
+
+Cancel the sweep's waiting and running jobs; retry each failed, cancelled or
+timed-out job once (the new jobs join the sweep). They answer with the
+number of jobs: `{"cancelled": 3}`, `{"retried": 2}`.
+
+---
+
 ## Artifacts
 
 ### `GET /artifacts/{artifact_id}`

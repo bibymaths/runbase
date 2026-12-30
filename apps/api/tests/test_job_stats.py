@@ -38,10 +38,20 @@ def jobs():
     ]
     for i, (status, days, seconds) in enumerate(rows):
         created = now - timedelta(days=days, minutes=5)
-        started = created + timedelta(minutes=1) if seconds is not None or status == "running" else None
+        started = (
+            created + timedelta(minutes=1) if seconds is not None or status == "running" else None
+        )
         finished = started + timedelta(seconds=seconds) if seconds is not None else None
-        db.add(Job(tool_id=tool.id, status=status, public_id=f"st{n:03d}{i:03d}",
-                   created_at=created, started_at=started, finished_at=finished))
+        db.add(
+            Job(
+                tool_id=tool.id,
+                status=status,
+                public_id=f"st{n:03d}{i:03d}",
+                created_at=created,
+                started_at=started,
+                finished_at=finished,
+            )
+        )
     db.commit()
     slug = tool.slug
     db.close()

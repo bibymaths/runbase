@@ -138,6 +138,8 @@ def retry_job(db: Session, public_id: str) -> Job:
         tool_version_id=original.tool_version_id,
         user_id=original.user_id,
         submit_source="retry",
+        # A retry stays in its original's sweep (#56).
+        sweep_id=original.sweep_id,
     )
     db.add(new_job)
     db.flush()

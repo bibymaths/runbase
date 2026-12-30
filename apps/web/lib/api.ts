@@ -110,6 +110,12 @@ export const api = {
   logout: () => fetchApi<unknown>('/auth/logout', { method: 'POST' }),
   getMe: () => fetchApi<unknown>('/auth/me'),
   getHealth: () => fetchApi<unknown>('/health'),
+  // Sweeps: one tool over a grid of inputs.
+  getSweeps: () => fetchApi<unknown>('/sweeps?per_page=50'),
+  getSweep: (id: string) => fetchApi<unknown>(`/sweeps/${id}`),
+  createSweep: (data: Record<string, unknown>) => fetchApi<unknown>('/sweeps', { method: 'POST', body: JSON.stringify(data) }),
+  cancelSweep: (id: string) => fetchApi<unknown>(`/sweeps/${id}/cancel`, { method: 'POST' }),
+  retrySweep: (id: string) => fetchApi<unknown>(`/sweeps/${id}/retry`, { method: 'POST' }),
   getJobStats: (params?: Record<string, string>) => { const qs = params ? new URLSearchParams(params).toString() : ''; return fetchApi<unknown>(`/jobs/stats${qs ? '?' + qs : ''}`); },
   // Admin: tools, users and the audit log.
   getAllTools: () => fetchApi<unknown>('/tools?active_only=false&per_page=100'),

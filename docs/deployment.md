@@ -121,6 +121,7 @@ reads `infra/.env` at build time. Real environment variables win over both.
 | `RETENTION_WORKDIR_DAYS`, `RETENTION_ARTIFACT_DAYS` | `0` | Days after a job finished until `python -m app.cleanup --apply` deletes its folder or artifacts; 0 keeps them |
 | `AFTER_JOB_HOOKS` | empty | `module:function` hooks called after a job finishes ([Execution backend](execution-backend.md#after-job-hooks)) |
 | `HOOK_TIMEOUT_SECONDS` | `300` | The time each hook may take |
+| `MAX_SWEEP_SIZE` | `1000` | The most jobs one sweep may create |
 | `ENV_FILE` | `infra/.env` and `apps/api/.env` | Which `.env` files the API reads, separated by `:`; empty for none |
 
 ### Production

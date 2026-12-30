@@ -63,6 +63,10 @@ class Job(Base):
     exit_code: Mapped[int | None] = mapped_column(Integer)
     failure_reason: Mapped[str | None] = mapped_column(Text)
     scheduler_name: Mapped[str | None] = mapped_column(String(100))
+    # The sweep the job belongs to, if any (#56).
+    sweep_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("sweeps.id", ondelete="SET NULL"), index=True
+    )
     # The scheduler's own id for the job, e.g. the SLURM job id from sbatch.
     scheduler_job_id: Mapped[str | None] = mapped_column(String(100))
     runner_host: Mapped[str | None] = mapped_column(String(200))

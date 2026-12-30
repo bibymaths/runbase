@@ -47,3 +47,5 @@ export interface PageResponse<T> { items: T[]; meta: PageMeta; }
 export interface Me { id: string; email: string; display_name: string | null; role: 'user' | 'admin'; auth_mode: 'jwt' | 'single-user' | 'none'; }
 export interface AdminUser { id: string; email: string; display_name: string | null; role: 'user' | 'admin'; is_active: boolean; created_at: string | null; }
 export interface AuditLog { id: string; created_at: string | null; user_email: string; user_role: string; action: string; entity_type: string | null; entity_id: string | null; detail_json: Record<string, unknown> | null; }
+export interface Sweep { id: string; public_id: string; name: string | null; tool_slug: string; user_id: string | null; created_at: string | null; total: number; counts: Partial<Record<JobStatus, number>>; }
+export interface SweepDetail extends Sweep { spec_json: Record<string, unknown> | null; jobs: Job[]; }

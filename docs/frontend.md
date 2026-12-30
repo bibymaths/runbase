@@ -67,6 +67,13 @@ Tool metadata, input/output schemas, artifact rules, resource defaults, and vers
 
 Authentication form (stub).
 
+### `/sweeps` — Sweeps
+
+The sweeps with a progress bar each. `/sweeps/new` starts one: a tool, the
+inputs every job gets, and a grid of values, with the number of jobs it will
+start. `/sweeps/[id]` shows what was asked for, the progress and the jobs,
+with "Cancel waiting" and "Retry failed".
+
 ### `/admin` — Admin panel
 
 Queue depth, system health, failed job management, and requeue actions.
