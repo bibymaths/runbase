@@ -35,6 +35,7 @@ BUILD_ENV_KEYS = {
     "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "CARGO_NET_OFFLINE",
     "JAVA_HOME", "MAVEN_OPTS", "MAVEN_ARGS", "GRADLE_USER_HOME", "GRADLE_OPTS",
     "R_LIBS", "R_LIBS_USER", "R_LIBS_SITE", "RENV_PATHS_ROOT", "RENV_PATHS_CACHE",
+    "JULIA_PKG_SERVER", "JULIA_PKG_USE_CLI_GIT", "JULIA_NUM_PRECOMPILE_TASKS",
 }  # fmt: skip
 
 LOG_TAIL_LINES = 20
@@ -66,13 +67,16 @@ def find(program: str, what: str) -> str:
     return path
 
 
-def run_build(command: list[str], cwd: Path, log: Path, label: str) -> None:
-    """Run one build step; keep its output in ``log``; raise BuildError on failure."""
+def run_build(
+    command: list[str], cwd: Path, log: Path, label: str, env: dict[str, str] | None = None
+) -> None:
+    """Run one build step; keep its output in ``log``; raise BuildError on failure.
+    ``env`` adds variables (a Julia depot) to the build's environment."""
     try:
         result = subprocess.run(  # noqa: S603 - a list, no shell
             command,
             cwd=cwd,
-            env=build_env(),
+            env={**build_env(), **(env or {})},
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

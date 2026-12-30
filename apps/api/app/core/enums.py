@@ -35,6 +35,8 @@ class InstallMode(StrEnum):
     jar = "jar"
     # An R script with the packages an renv lock file pins (RScriptRunner).
     r_script = "r-script"
+    # A Julia script in a project its Manifest.toml pins (JuliaRunner).
+    julia_project = "julia-project"
 
 
 class EventLevel(StrEnum):

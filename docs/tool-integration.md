@@ -17,6 +17,7 @@ Runbase runs tools in any language. `runtime_type` is a label for the tool's lan
 | `rust` | `cargo` | `CargoRunner` | A Rust crate built with `cargo build --release --locked`, then run |
 | `java`, `kotlin`, ... | `jar` | `JarRunner` | A jar, or a Maven or Gradle project built into one, run with `java` |
 | `r` | `r-script` | `RScriptRunner` | An R script with the packages an `renv.lock` pins |
+| `julia` | `julia-project` | `JuliaRunner` | A Julia script in a project its `Manifest.toml` pins |
 
 The worker picks the runner from this table for each job; see
 [Execution backend](execution-backend.md#runner-registry).
@@ -94,6 +95,20 @@ downloaded packages between tools). R from conda-forge in a pixi
 environment runs through `env-script` instead. See
 `tools/examples/r-script/`.
 
+## Julia projects (`julia-project`)
+
+`source_reference` is the project, with `Project.toml` and `Manifest.toml`,
+and `entrypoint` the script in it. Each tool has a Julia depot of its own,
+`<storage>/builds/<slug>/depot`. Before the first job with a given manifest,
+the worker runs `Pkg.instantiate()` and `Pkg.precompile()` into it; later
+jobs reuse it, and a failed instantiate is tried again by the next job. The
+job runs `julia --project=<project> --startup-file=no <script> <arguments>`
+with `JULIA_DEPOT_PATH=<depot>:`. The trailing `:` adds Julia's bundled
+depots but not the user's `~/.julia`, so a job sees only what the manifest
+pins. The instantiate sees `JULIA_PKG_SERVER` (for a mirror) besides the
+usual variables. Each job records the manifest's SHA-256 and the Julia
+version. See `tools/examples/julia-project/`.
+
 ## Scripts in a pixi or uv environment (`env-script`)
 
 Many tools are Python, R or Julia libraries rather than executables: a script calls them,
@@ -144,8 +159,8 @@ Set the tool's language and interpreter:
 
 The job runs `pixi run ... --frozen -e default Rscript summarise.R --values 2,4`
 and records the `pixi.lock` hash and the interpreter. R projects locked with
-renv use `r-script`, and Julia projects with a `Manifest.toml` their own
-install mode.
+renv use `r-script`, and Julia projects with a `Manifest.toml` use
+`julia-project`.
 
 See `tools/examples/python-env-script/` for a worked example.
 
