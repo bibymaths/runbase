@@ -8,20 +8,39 @@
   "entrypoint": "python -m example_tool",
   "version": "1.0.0",
   "default_command_template": "python -m example_tool --input ${input_file} --output ${workdir}/output.txt --mode ${mode}",
-  "input_schema": {
+  "input_schema_json": {
     "type": "object",
     "properties": {
-      "input_file": { "type": "string", "description": "Path to input file" },
-      "mode": { "type": "string", "enum": ["fast", "thorough"], "default": "fast" }
+      "input_file": {
+        "type": "string",
+        "description": "Path to input file"
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "fast",
+          "thorough"
+        ],
+        "default": "fast"
+      }
     },
-    "required": ["input_file"]
+    "required": [
+      "input_file"
+    ]
   },
-  "output_schema": {
-    "files": ["output.txt"],
+  "output_schema_json": {
+    "files": [
+      "output.txt"
+    ],
     "primary": "output.txt"
   },
-  "artifact_rules": ["*.txt", "*.log"],
-  "resource_defaults": {
+  "artifact_rules_json": {
+    "patterns": [
+      "*.txt",
+      "*.log"
+    ]
+  },
+  "resource_defaults_json": {
     "timeout_seconds": 300,
     "memory_mb": 512
   }

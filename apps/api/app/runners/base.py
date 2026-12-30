@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import settings
 from app.core.errors import DomainValidationError
 from app.db.session import create_engine_for
-from app.models.job import Job, JobInput
+from app.models.job import Job, JobEvent, JobInput
 from app.models.tool import Tool
+from app.runners.command import CommandRenderError
 from app.services import artifact_service, log_service
 from app.services.job_service import record_result, transition_status
 
@@ -54,6 +55,11 @@ class BaseRunner(ABC):
     def execute(self, job_id: str, db_url: str) -> None:
         """Run the job's command (called from the template ``run`` method)."""
         ...
+
+    def environment_info(self, tool: Tool) -> dict | None:
+        """What the job runs in, recorded on the job (an ``env.resolved`` event
+        and the result's summary); None when there is nothing to record."""
+        return None
 
     @abstractmethod
     def collect_artifacts(self, job: Job, workdir: Path) -> list[Path]:
@@ -170,8 +176,27 @@ class BaseRunner(ABC):
             # Get primary input
             job_input = db.query(JobInput).filter(JobInput.job_id == job.id).first()
 
-            # Render command
-            cmd = self.render_command(tool, job_input, workdir)
+            # The environment the job runs in (e.g. a lock file's hash), and the
+            # command. A tool that cannot be run fails with the reason.
+            try:
+                env_info = self.environment_info(tool)
+                cmd = self.render_command(tool, job_input, workdir)
+            except CommandRenderError as exc:
+                transition_status(db, job.id, "failed", exit_code=-1, failure_reason=str(exc))
+                record_result(db, job.id, success=False, summary={"reason": "invalid_tool"})
+                return
+            extra = {"environment": env_info} if env_info else {}
+            if env_info:
+                db.add(
+                    JobEvent(
+                        job_id=job.id,
+                        level="info",
+                        event_type="env.resolved",
+                        message=f"Environment: {env_info.get('manager')}",
+                        payload_json=env_info,
+                    )
+                )
+                db.commit()
             logger.info("Executing command for job %s: %s", job.public_id, cmd)
 
             # Subprocess execution
@@ -271,7 +296,7 @@ class BaseRunner(ABC):
                     db,
                     job.id,
                     success=False,
-                    summary={"reason": "timeout", "timeout": timeout},
+                    summary={**extra, "reason": "timeout", "timeout": timeout},
                     metrics={"wall_time_s": round(elapsed, 2)},
                 )
                 return
@@ -300,7 +325,7 @@ class BaseRunner(ABC):
                     db,
                     job.id,
                     success=False,
-                    summary={"reason": "os_error", "error": str(exc)},
+                    summary={**extra, "reason": "os_error", "error": str(exc)},
                 )
                 return
 
@@ -333,7 +358,7 @@ class BaseRunner(ABC):
                     db,
                     job.id,
                     success=True,
-                    summary={"artifacts_collected": len(artifact_paths)},
+                    summary={**extra, "artifacts_collected": len(artifact_paths)},
                     metrics={"wall_time_s": round(elapsed, 2)},
                 )
             else:
@@ -356,7 +381,7 @@ class BaseRunner(ABC):
                     db,
                     job.id,
                     success=False,
-                    summary={"reason": "non_zero_exit"},
+                    summary={**extra, "reason": "non_zero_exit"},
                     metrics={
                         "wall_time_s": round(elapsed, 2),
                         "exit_code": exit_code,
@@ -376,5 +401,9 @@ class BaseRunner(ABC):
             except Exception:
                 logger.exception("Could not mark job %s as failed.", job_id)
         finally:
+            # After-job hooks: once per finished job, never changing its status.
+            from app import hooks
+
+            hooks.run_after_job(db, job_id)
             db.close()
             engine.dispose()

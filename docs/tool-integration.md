@@ -1,6 +1,6 @@
 # Tool Integration
 
-Runbase supports four types of tool integration, covering Python and C++ runtimes with different installation strategies.
+Runbase supports five types of tool integration, covering Python and C++ runtimes with different installation strategies.
 
 ---
 
@@ -12,6 +12,45 @@ Runbase supports four types of tool integration, covering Python and C++ runtime
 | `python` | `pypi` | `PythonPypiRunner` | Python tool available on PyPI |
 | `cpp` | `submodule` | `CppSubmoduleRunner` | C++ tool built from source via git submodule |
 | `cpp` | `binary` | `CppBinaryRunner` | Pre-compiled C++ binary |
+| `python` | `env-script` | `EnvScriptRunner` | A script run inside a pixi or uv project's environment |
+
+The worker picks the runner from this table for each job; see
+[Execution backend](execution-backend.md#runner-registry).
+
+## Scripts in a pixi or uv environment (`env-script`)
+
+Many tools are Python libraries rather than executables: a script calls them,
+inside a project whose lock file pins every package. An `env-script` tool
+names:
+
+| Field | Meaning |
+|---|---|
+| `source_reference` | the project folder (absolute, or relative to the repository root), with `pixi.toml` and `pixi.lock`, or `pyproject.toml` and `uv.lock` |
+| `entrypoint` | the script, relative to the project folder |
+| `package_name` | pixi only: the environment (`pixi run -e`); default `default` |
+| `default_command_template` | optional: the script's arguments, with `${name}` and `${workdir}` |
+
+The job runs, in its working folder:
+
+```bash
+pixi run --manifest-path <project>/pixi.toml --frozen -e <environment> python <script> <arguments>
+uv run --project <project> --frozen python <script> <arguments>
+```
+
+`--frozen` runs exactly what the lock file pins. Without a command template,
+each input becomes an option: `{"values": "1,2", "verbose": true}` gives
+`--values 1,2 --verbose` (a list repeats the option; false and null are left
+out). Every job records the lock file's SHA-256 (the `env.resolved` event and
+the result's `environment` summary), so each job shows exactly which versions
+ran. The run is the same as every runner's: a sanitised environment,
+resource limits, the job's timeout and captured output.
+
+A project made from this template could, for example, run a phoskintime-models
+`Study` script this way: a pixi or uv project that depends on
+phoskintime-models, and a script that builds and runs the study from the
+job's inputs. That project and script live in the instance, not here.
+
+See `tools/examples/python-env-script/` for a worked example.
 
 ---
 

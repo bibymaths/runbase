@@ -20,7 +20,8 @@ class Tool(Base):
         Index("ix_tools_slug", "slug"),
         CheckConstraint("runtime_type IN ('python', 'cpp')", name="ck_tools_runtime_type"),
         CheckConstraint(
-            "install_mode IN ('submodule', 'pypi', 'binary')", name="ck_tools_install_mode"
+            "install_mode IN ('submodule', 'pypi', 'binary', 'env-script')",
+            name="ck_tools_install_mode",
         ),
     )
 

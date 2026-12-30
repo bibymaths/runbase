@@ -124,6 +124,14 @@ class Settings(BaseSettings):
     slurm_mem: str = ""
     slurm_cpus_per_task: str = ""
 
+    # After-job hooks (app/hooks): comma-separated module:function paths,
+    # called after a job finishes; installed packages can add more through the
+    # "platform.hooks" entry point group.
+    after_job_hooks: str = ""
+    # The time each hook may take, in seconds; one that runs longer is
+    # recorded as hook.timeout on the job (the job's status never changes).
+    hook_timeout_seconds: int = Field(300, gt=0)
+
     # Seashells live terminal streaming of job output (sends it to that server).
     seashells_enabled: bool = False
     seashells_url: str = "https://seashells.io"

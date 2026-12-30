@@ -46,6 +46,7 @@ Subclasses must implement these four methods:
 | `PythonPypiRunner` | python | pypi | Installs a PyPI package into a venv, runs the entrypoint |
 | `CppSubmoduleRunner` | cpp | submodule | Checks out source, compiles with `make`/`cmake`, runs the binary |
 | `CppBinaryRunner` | cpp | binary | Runs a pre-compiled binary directly |
+| `EnvScriptRunner` | python | env-script | Runs a script inside a pixi or uv project's environment |
 
 ### Runner registry
 
@@ -57,11 +58,16 @@ _REGISTRY = {
     ("python", "pypi"):      PythonPypiRunner,
     ("cpp", "submodule"):    CppSubmoduleRunner,
     ("cpp", "binary"):       CppBinaryRunner,
+    ("python", "env-script"): EnvScriptRunner,
 }
 ```
 
-!!! note
-    The registry is not currently consulted by the scheduler. `LocalScheduler` instantiates `LocalRunner` directly, which is a concrete `BaseRunner` subclass that executes any tool as a local subprocess. The registry and named runner classes (`PythonSubmoduleRunner`, `CppBinaryRunner`, etc.) exist as the intended extension point for future work where the scheduler will select a runner based on the tool's `runtime_type` and `install_mode`.
+The worker picks each job's runner from the registry (`runner_for(tool)`),
+for the local scheduler and for SLURM alike; a combination with no runner
+registered runs with the plain `LocalRunner`. A runner can record what a job
+ran in by returning it from `environment_info(tool)`: the job gets an
+`env.resolved` event with it, and its result's summary an `environment`
+entry.
 
 New runners can be registered dynamically for future use:
 
@@ -241,6 +247,54 @@ invalid account, say) fails the job with SLURM's message.
 The tests (`tests/test_slurm.py`) use fake `sbatch`, `squeue`, `sacct` and
 `scancel` commands on `PATH`; the fake `sbatch` runs the script itself. No
 cluster is needed.
+
+---
+
+## After-job hooks
+
+A hook does something with a finished job's outputs (register them
+elsewhere, index them, notify someone) without changing the template. It is a
+Python callable that takes one `HookContext` (`app/hooks/__init__.py`):
+
+| Field | Holds |
+|---|---|
+| `event` | why it is called: the job's final status, `succeeded`, `failed` or `timed_out` |
+| `job` | `id`, `public_id`, `status`, `exit_code`, `failure_reason`, `user_id`, timestamps, `scheduler`, `scheduler_job_id` |
+| `tool` | `slug`, `name`, `version`, `runtime_type`, `install_mode` |
+| `inputs` | the job's inputs |
+| `artifacts` | the kept outputs: `id`, `file_name`, `storage_key`, `mime_type`, `size_bytes`, `sha256` |
+| `workdir` | the job's working folder, while retention keeps it |
+| `storage` | the configured storage: `ctx.storage.open(artifact["storage_key"])` |
+
+```python
+def notify(ctx):
+    print(ctx.job["public_id"], ctx.event, [a["file_name"] for a in ctx.artifacts])
+
+notify.events = ("succeeded", "failed")  # default: ("succeeded",)
+```
+
+**Registering hooks.** `AFTER_JOB_HOOKS` lists `module:function` paths,
+comma-separated, importable by the worker. An installed package can add hooks
+through the `platform.hooks` entry point group, without any setting:
+
+```toml
+[project.entry-points."platform.hooks"]
+manifest = "manifest_hook:write_manifest"
+```
+
+**When they run.** In the worker, once per job, after it has finished, on the
+local scheduler and on SLURM alike. Cancelled jobs call none.
+
+**Isolation.** Each hook runs with a time limit (`HOOK_TIMEOUT_SECONDS`, 300
+by default). Every outcome is an event on the job: `hook.ok`, `hook.failed`
+(could not be loaded, or raised; with the error) or `hook.timeout`. A hook
+never changes the job's status, and the next hook runs either way.
+
+`tools/examples/after-job-hook/` is a worked example: it writes
+`manifests/<public_id>.json`, the job and the SHA-256 of each output, to the
+storage. A project made from the template could, for example, add a hook that
+runs `pkt-models register` on a finished run's bundle; that hook lives in the
+project, not here.
 
 ---
 

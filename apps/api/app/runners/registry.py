@@ -13,6 +13,8 @@ from __future__ import annotations
 from app.runners.base import BaseRunner
 from app.runners.cpp_binary import CppBinaryRunner
 from app.runners.cpp_submodule import CppSubmoduleRunner
+from app.runners.env_script import EnvScriptRunner
+from app.runners.local_runner import LocalRunner
 from app.runners.python_pypi import PythonPypiRunner
 from app.runners.python_submodule import PythonSubmoduleRunner
 
@@ -22,6 +24,7 @@ _REGISTRY: dict[tuple[str, str], type[BaseRunner]] = {
     ("python", "pypi"): PythonPypiRunner,
     ("cpp", "submodule"): CppSubmoduleRunner,
     ("cpp", "binary"): CppBinaryRunner,
+    ("python", "env-script"): EnvScriptRunner,
 }
 
 
@@ -57,6 +60,14 @@ def get_runner(runtime_type: str, install_mode: str) -> BaseRunner:
             f"install_mode={install_mode!r}. "
             f"Available: {sorted(_REGISTRY.keys())}"
         )
+    return cls()
+
+
+def runner_for(tool) -> BaseRunner:
+    """The runner the worker uses for ``tool``: the registered one for its
+    (runtime_type, install_mode), else the plain local runner."""
+    key = ((tool.runtime_type or "").lower(), (tool.install_mode or "").lower())
+    cls = _REGISTRY.get(key, LocalRunner)
     return cls()
 
 

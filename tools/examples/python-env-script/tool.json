@@ -1,0 +1,24 @@
+{
+  "slug": "example-env-script",
+  "name": "Example env-script tool",
+  "description": "Summarise a list of numbers, inside the example uv project's environment",
+  "runtime_type": "python",
+  "install_mode": "env-script",
+  "source_reference": "tools/examples/python-env-script",
+  "entrypoint": "summarise.py",
+  "version": "0.1.0",
+  "input_schema_json": {
+    "type": "object",
+    "properties": {
+      "values": { "type": "string", "description": "Comma-separated numbers, e.g. 1,2,3.5" },
+      "label": { "type": "string", "description": "A name for the summary" }
+    },
+    "required": ["values"]
+  },
+  "output_schema_json": {
+    "files": ["summary.json"],
+    "primary": "summary.json"
+  },
+  "artifact_rules_json": { "patterns": ["*.json"] },
+  "resource_defaults_json": { "timeout_seconds": 300, "memory_mb": 512 }
+}

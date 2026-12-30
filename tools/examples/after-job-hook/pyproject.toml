@@ -1,0 +1,17 @@
+[project]
+name = "manifest-hook"
+version = "0.1.0"
+description = "Example after-job hook: a JSON manifest of a finished job's outputs"
+requires-python = ">=3.12"
+dependencies = []
+
+# The worker finds installed hooks through this entry point group.
+[project.entry-points."platform.hooks"]
+manifest = "manifest_hook:write_manifest"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["manifest_hook.py"]

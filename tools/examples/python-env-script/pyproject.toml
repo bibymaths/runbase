@@ -1,0 +1,11 @@
+[project]
+name = "env-script-example"
+version = "0.1.0"
+description = "An example environment for the env-script runner"
+requires-python = ">=3.12"
+# The script needs only the standard library; a real project lists its
+# packages here, and uv.lock pins them.
+dependencies = []
+
+[tool.uv]
+package = false
