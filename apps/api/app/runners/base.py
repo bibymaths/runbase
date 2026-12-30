@@ -401,5 +401,9 @@ class BaseRunner(ABC):
             except Exception:
                 logger.exception("Could not mark job %s as failed.", job_id)
         finally:
+            # After-job hooks: once per finished job, never changing its status.
+            from app import hooks
+
+            hooks.run_after_job(db, job_id)
             db.close()
             engine.dispose()

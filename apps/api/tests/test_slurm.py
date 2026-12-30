@@ -305,3 +305,18 @@ def test_the_worker_uses_slurm_when_configured(monkeypatch):
 
 def test_heartbeat_reports_the_scheduler(adapter):
     assert adapter.heartbeat()["scheduler"] == "slurm"
+
+
+def test_a_finished_slurm_job_calls_the_after_job_hooks(slurm, adapter, db, monkeypatch):
+    from tests import test_hooks
+
+    monkeypatch.setattr(settings, "after_job_hooks", "tests.test_hooks:record")
+    test_hooks.CALLS.clear()
+    job = _job(db, "python3 -c \"open('out.txt', 'w').write('x')\"")
+    adapter.poll()
+    adapter.poll()
+    (ctx,) = test_hooks.CALLS
+    assert ctx.job["id"] == job.id and ctx.job["scheduler"] == "slurm"
+    assert [a["file_name"] for a in ctx.artifacts] == ["out.txt"]
+    adapter.poll()  # once per job
+    assert len(test_hooks.CALLS) == 1

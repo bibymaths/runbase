@@ -29,6 +29,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import hooks
 from app.core.config import settings
 from app.core.errors import DomainValidationError
 from app.models.job import Job, JobEvent, JobInput
@@ -298,6 +299,7 @@ class SlurmAdapter(BaseScheduler):
                 continue
             try:
                 self._apply(db, job, status, state, exit_code)
+                hooks.run_after_job(db, job.id)
             except DomainValidationError:
                 logger.warning(
                     "Job %s: cannot move from %s to %s.", job.public_id, job.status, status

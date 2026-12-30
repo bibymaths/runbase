@@ -11,6 +11,9 @@ combination of runtime type and install mode that Runbase supports.
 | `cpp-binary/` | `cpp` | `binary` | `CppBinaryRunner` |
 | `python-env-script/` | `python` | `env-script` | `EnvScriptRunner` |
 
+`after-job-hook/` is not a tool but an after-job hook: it writes a JSON
+manifest of a finished job's outputs (see its README).
+
 Each directory contains:
 
 - **`tool.json`** — the registration manifest loaded by the platform

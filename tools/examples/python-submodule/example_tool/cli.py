@@ -43,15 +43,21 @@ def main(argv: list[str] | None = None) -> None:
         description="Runbase example tool – text analysis",
     )
     parser.add_argument(
-        "--input", required=True, dest="input_file",
+        "--input",
+        required=True,
+        dest="input_file",
         help="Path to the input text file",
     )
     parser.add_argument(
-        "--output", required=True, dest="output_file",
+        "--output",
+        required=True,
+        dest="output_file",
         help="Path to write the result file",
     )
     parser.add_argument(
-        "--mode", choices=["fast", "thorough"], default="fast",
+        "--mode",
+        choices=["fast", "thorough"],
+        default="fast",
         help="Analysis depth (default: fast)",
     )
     args = parser.parse_args(argv)

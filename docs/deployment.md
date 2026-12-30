@@ -118,6 +118,8 @@ reads `infra/.env` at build time. Real environment variables win over both.
 | `STORAGE_BACKEND` | `local` | Where artifacts are kept: `local` or `s3` |
 | `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`, `S3_REGION`, `S3_PREFIX` | empty | `STORAGE_BACKEND=s3`; the bucket is required in production |
 | `RETENTION_WORKDIR_DAYS`, `RETENTION_ARTIFACT_DAYS` | `0` | Days after a job finished until `python -m app.cleanup --apply` deletes its folder or artifacts; 0 keeps them |
+| `AFTER_JOB_HOOKS` | empty | `module:function` hooks called after a job finishes ([Execution backend](execution-backend.md#after-job-hooks)) |
+| `HOOK_TIMEOUT_SECONDS` | `300` | The time each hook may take |
 | `ENV_FILE` | `infra/.env` and `apps/api/.env` | Which `.env` files the API reads, separated by `:`; empty for none |
 
 ### Production

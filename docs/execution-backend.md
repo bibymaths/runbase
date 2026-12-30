@@ -250,6 +250,54 @@ cluster is needed.
 
 ---
 
+## After-job hooks
+
+A hook does something with a finished job's outputs (register them
+elsewhere, index them, notify someone) without changing the template. It is a
+Python callable that takes one `HookContext` (`app/hooks/__init__.py`):
+
+| Field | Holds |
+|---|---|
+| `event` | why it is called: the job's final status, `succeeded`, `failed` or `timed_out` |
+| `job` | `id`, `public_id`, `status`, `exit_code`, `failure_reason`, `user_id`, timestamps, `scheduler`, `scheduler_job_id` |
+| `tool` | `slug`, `name`, `version`, `runtime_type`, `install_mode` |
+| `inputs` | the job's inputs |
+| `artifacts` | the kept outputs: `id`, `file_name`, `storage_key`, `mime_type`, `size_bytes`, `sha256` |
+| `workdir` | the job's working folder, while retention keeps it |
+| `storage` | the configured storage: `ctx.storage.open(artifact["storage_key"])` |
+
+```python
+def notify(ctx):
+    print(ctx.job["public_id"], ctx.event, [a["file_name"] for a in ctx.artifacts])
+
+notify.events = ("succeeded", "failed")  # default: ("succeeded",)
+```
+
+**Registering hooks.** `AFTER_JOB_HOOKS` lists `module:function` paths,
+comma-separated, importable by the worker. An installed package can add hooks
+through the `platform.hooks` entry point group, without any setting:
+
+```toml
+[project.entry-points."platform.hooks"]
+manifest = "manifest_hook:write_manifest"
+```
+
+**When they run.** In the worker, once per job, after it has finished, on the
+local scheduler and on SLURM alike. Cancelled jobs call none.
+
+**Isolation.** Each hook runs with a time limit (`HOOK_TIMEOUT_SECONDS`, 300
+by default). Every outcome is an event on the job: `hook.ok`, `hook.failed`
+(could not be loaded, or raised; with the error) or `hook.timeout`. A hook
+never changes the job's status, and the next hook runs either way.
+
+`tools/examples/after-job-hook/` is a worked example: it writes
+`manifests/<public_id>.json`, the job and the SHA-256 of each output, to the
+storage. A project made from the template could, for example, add a hook that
+runs `pkt-models register` on a finished run's bundle; that hook lives in the
+project, not here.
+
+---
+
 ## Workers
 
 Workers provide the execution loop that continuously polls the scheduler for pending jobs.
