@@ -21,6 +21,7 @@ export default function LoginPage() {
       await api.login(email, password);
       toast.success("Signed in successfully");
       // A full load, so every part of the page sees the new login.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/dashboard");
     } catch (err) {
       toast.error((err as Error).message ?? "Authentication failed");

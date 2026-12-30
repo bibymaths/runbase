@@ -143,7 +143,7 @@ export default function SettingsPage() {
           <span className="font-medium text-[hsl(var(--foreground))]">{projectName}</span>{" "}
           — Computation Job Platform
         </p>
-        <p>Next.js 15 · React 19 · TanStack Query</p>
+        <p>Next.js 16 · React 19 · TanStack Query</p>
       </section>
     </div>
   );

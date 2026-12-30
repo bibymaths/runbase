@@ -18,6 +18,8 @@ export function clearToken(): void {
 export function redirectToLogin(): void {
   clearToken();
   if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+    // Outside React (from the API client), so no router: a full load.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/login");
   }
 }
