@@ -395,6 +395,14 @@ data: {"status": "succeeded"}
 
 ---
 
+
+Each new chunk is an SSE `data:` event with a `JobLogRead`; when the job has
+finished, a last `event: done` carries its status (`{"status": "succeeded"}`).
+`?stream=stdout&after_chunk=N` resumes one stream after chunk `N`. Browsers
+read it with `fetch`, which can send `Authorization: Bearer`; `EventSource`
+cannot. The web app's job page does this, and falls back to polling
+`GET /jobs/{public_id}/logs` when the stream fails.
+
 ## Artifacts
 
 ### `GET /artifacts/{artifact_id}`

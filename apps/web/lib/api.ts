@@ -36,6 +36,47 @@ async function downloadArtifact(artifactId: string, fileName: string): Promise<v
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Follow a job's output as it arrives (GET /jobs/{id}/logs/stream, Server-Sent
+ * Events). Read with fetch, which can send the login token; EventSource
+ * cannot. Calls onChunk for every log chunk, from the first; resolves with the
+ * job's final status when the job ends. Rejects on an error or when `signal`
+ * aborts.
+ */
+async function streamJobLogs(
+  publicId: string,
+  onChunk: (chunk: unknown) => void,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  const res = await request(`/jobs/${publicId}/logs/stream`, {
+    headers: { Accept: 'text/event-stream' },
+    signal,
+  });
+  if (!res.body) throw new Error('This browser cannot read a stream.');
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return undefined;
+    buffer += value;
+    let end: number;
+    while ((end = buffer.indexOf('\n\n')) !== -1) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      let event = 'message';
+      let data = '';
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event: ')) event = line.slice(7);
+        else if (line.startsWith('data: ')) data += line.slice(6);
+      }
+      const parsed = data ? JSON.parse(data) : {};
+      if (event === 'done') return (parsed as { status?: string }).status;
+      if (event === 'error') throw new Error((parsed as { detail?: string }).detail ?? 'Stream error');
+      onChunk(parsed);
+    }
+  }
+}
+
 async function login(username: string, password: string): Promise<void> {
   const body = await fetchApi<{ access_token: string }>('/auth/login', {
     method: 'POST',
@@ -59,6 +100,7 @@ export const api = {
   getJobLogs: (publicId: string, params?: Record<string, string>) => { const qs = params ? new URLSearchParams(params).toString() : ''; return fetchApi<unknown>(`/jobs/${publicId}/logs${qs ? '?' + qs : ''}`); },
   getJobEvents: (publicId: string) => fetchApi<unknown>(`/jobs/${publicId}/events`),
   downloadArtifact,
+  streamJobLogs,
   getPreferences: () => fetchApi<unknown>('/preferences'),
   updatePreferences: (data: Record<string, unknown>) => fetchApi<unknown>('/preferences', { method: 'PUT', body: JSON.stringify(data) }),
   requeueFailedJobs: () => fetchApi<unknown>('/admin/requeue-failed', { method: 'POST' }),

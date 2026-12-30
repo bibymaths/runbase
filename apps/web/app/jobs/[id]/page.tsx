@@ -254,7 +254,7 @@ export default function JobDetailPage() {
 
   const { data: job, isLoading } = useJob(publicId);
   const j = job as Job | undefined;
-  const { logs, isLoading: logsLoading } = useIncrementalLogs(publicId, j?.status);
+  const { logs, isLoading: logsLoading, isLive } = useIncrementalLogs(publicId, j?.status);
   const { data: artifactsData } = useJobArtifacts(publicId);
   const { data: eventsData } = useJobEvents(publicId);
   const cancelMut = useCancelJob();
@@ -419,6 +419,12 @@ export default function JobDetailPage() {
           })}
         </div>
 
+        {activeTab === "Logs" && isLive && (
+          <p className="mb-2 inline-flex items-center gap-1.5 text-xs text-accent-500" role="status">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-accent-500" />
+            Live: new output appears as it arrives
+          </p>
+        )}
         {activeTab === "Logs" && (
           <LogViewer job={j} logs={logs} isLoading={logsLoading} />
         )}

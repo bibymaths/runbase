@@ -262,13 +262,18 @@ def get_job_logs(
 async def stream_job_logs(
     public_id: str,
     stream: StreamTypeFilter | None = Query(None, description="Filter to a specific stream."),
+    after_chunk: int | None = Query(
+        None, ge=-1, description="With stream: resume after this chunk_index."
+    ),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
     """Stream log chunks via Server-Sent Events (SSE).
 
     The client should set ``Accept: text/event-stream`` and handle reconnection.
     Each SSE ``data:`` line contains a JSON-serialised :class:`JobLogRead` object.
-    A final ``event: done`` message is sent when the job finishes.
+    A final ``event: done`` message, with the job's status, is sent when the
+    job finishes. Browsers read it with ``fetch`` (which can send the login
+    token; ``EventSource`` cannot).
 
     Per-stream cursors are maintained so that when multiple streams (stdout, stderr,
     system) are active simultaneously, no chunks are skipped or re-sent across
@@ -284,6 +289,8 @@ async def stream_job_logs(
     # cross-stream cursor confusion (chunk_index is per job+stream_type).
     streams_to_poll = (stream,) if stream else _ALL_STREAMS
     last_chunks: dict[str, int] = {s: -1 for s in streams_to_poll}
+    if stream and after_chunk is not None:
+        last_chunks[stream] = after_chunk
 
     async def _event_generator():
         while True:
@@ -303,7 +310,7 @@ async def stream_job_logs(
                     last_chunks[s] = chunk.chunk_index
 
             if current_job.status in _TERMINAL:
-                yield "event: done\ndata: {}\n\n"
+                yield f'event: done\ndata: {{"status": "{current_job.status}"}}\n\n'
                 return
 
             await asyncio.sleep(_POLL_INTERVAL)
