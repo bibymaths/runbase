@@ -14,6 +14,7 @@ Runbase runs tools in any language. `runtime_type` is a label for the tool's lan
 | `cpp` | `binary` | `CppBinaryRunner` | Pre-compiled C++ binary |
 | any | `env-script` | `EnvScriptRunner` | A Python, R or Julia script run inside a pixi or uv project's environment |
 | any | `executable` | `ExecutableRunner` | A program in any language: Rust, Go, Fortran, C, a script with a shebang |
+| `rust` | `cargo` | `CargoRunner` | A Rust crate built with `cargo build --release --locked`, then run |
 
 The worker picks the runner from this table for each job; see
 [Execution backend](execution-backend.md#runner-registry).
@@ -33,6 +34,18 @@ Without a template, the job's inputs become options after the program
 that is missing or not executable fails the job with that reason, as does any
 runner's failed set-up (a failed install or build). See
 `tools/examples/executable/`.
+
+## Rust, built from source (`cargo`)
+
+`source_reference` is the crate (with `Cargo.toml` and `Cargo.lock`), and
+`package_name` the binary, by default the package's name. Before each job the
+worker runs `cargo build --release --locked` into the tool's build folder,
+`<storage>/builds/<slug>/`, which is kept: only the first job compiles. The
+build sees the worker's `PATH`, `HOME`, `CARGO_HOME`, `RUSTUP_HOME` and proxy
+settings, and no other variables, and has `BUILD_TIMEOUT_SECONDS`. A failed
+build fails the job with cargo's last lines (the whole log is `build.log` in
+the build folder). Each job records the `Cargo.lock` hash, `rustc --version`
+and the binary's SHA-256. See `tools/examples/rust-cargo/`.
 
 ## Scripts in a pixi or uv environment (`env-script`)
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, String, Text, func
+from sqlalchemy import Boolean, ForeignKey, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.types import JSONB, UTCDateTime
@@ -18,10 +18,8 @@ class Tool(Base):
     __table_args__ = (
         # A plain index next to the unique constraint, as in the migration.
         Index("ix_tools_slug", "slug"),
-        CheckConstraint(
-            "install_mode IN ('submodule', 'pypi', 'binary', 'env-script', 'executable')",
-            name="ck_tools_install_mode",
-        ),
+        # runtime_type and install_mode are checked by the API (ToolCreate):
+        # a new language or install mode needs no migration.
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))

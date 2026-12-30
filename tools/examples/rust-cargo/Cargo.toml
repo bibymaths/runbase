@@ -1,0 +1,13 @@
+[package]
+name = "word-stats"
+version = "0.1.0"
+edition = "2024"
+description = "Example cargo tool: word statistics for a text"
+publish = false
+
+# No dependencies, so the example builds offline. A real tool lists its
+# crates here; Cargo.lock pins them, and jobs build with --locked.
+[dependencies]
+
+[profile.release]
+strip = true

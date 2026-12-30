@@ -29,6 +29,8 @@ class InstallMode(StrEnum):
     env_script = "env-script"
     # A program in any language: a path, or a name on PATH (ExecutableRunner).
     executable = "executable"
+    # A Rust crate built with cargo, then its binary run (CargoRunner).
+    cargo = "cargo"
 
 
 class EventLevel(StrEnum):

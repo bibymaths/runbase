@@ -132,6 +132,11 @@ class Settings(BaseSettings):
     # recorded as hook.timeout on the job (the job's status never changes).
     hook_timeout_seconds: int = Field(300, gt=0)
 
+    # The time a tool's build from source (cargo, Maven, Gradle) may take, in
+    # seconds, before the job fails. Builds are kept per tool, so only the
+    # first one is slow.
+    build_timeout_seconds: int = Field(1800, gt=0)
+
     # The licence of jobs' RO-Crates (GET /jobs/{id}/ro-crate), as a URL, e.g.
     # https://creativecommons.org/licenses/by/4.0/. Empty: the crate says that
     # no licence was set.

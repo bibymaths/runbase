@@ -11,6 +11,7 @@ Usage::
 from __future__ import annotations
 
 from app.runners.base import BaseRunner
+from app.runners.cargo import CargoRunner
 from app.runners.cpp_binary import CppBinaryRunner
 from app.runners.cpp_submodule import CppSubmoduleRunner
 from app.runners.env_script import EnvScriptRunner
@@ -67,6 +68,7 @@ def get_runner(runtime_type: str, install_mode: str) -> BaseRunner:
 # Install modes that work for any language (runtime_type is only a label).
 _ANY_LANGUAGE: dict[str, type[BaseRunner]] = {
     "executable": ExecutableRunner,
+    "cargo": CargoRunner,
     # pixi environments hold R and Julia as well as Python (interpreter).
     "env-script": EnvScriptRunner,
 }

@@ -326,4 +326,10 @@ ALTER TABLE tools ADD COLUMN interpreter VARCHAR(40);
 
 UPDATE alembic_version SET version_num='0008_tool_interpreter' WHERE alembic_version.version_num = '0007_generic_runtimes';
 
+-- Running upgrade 0008_tool_interpreter -> 0009_install_mode_unchecked
+
+ALTER TABLE tools DROP CONSTRAINT ck_tools_install_mode;
+
+UPDATE alembic_version SET version_num='0009_install_mode_unchecked' WHERE alembic_version.version_num = '0008_tool_interpreter';
+
 COMMIT;
