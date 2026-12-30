@@ -267,6 +267,16 @@ Jobs that have not finished are never touched, only folders inside
 - Deploy the `.next` output to Vercel, a Node.js server, or a static export.
 - Set `NEXT_PUBLIC_API_URL` to the production API URL at build time.
 
+### The documentation site
+
+`.github/workflows/docs.yml` builds the docs (`zensical build --strict`) on
+every push to `main` and deploys them to GitHub Pages. Turn Pages on once, with
+**GitHub Actions** as the source (Settings → Pages), or from the command line:
+
+```bash
+gh api -X POST repos/OWNER/REPO/pages -f build_type=workflow
+```
+
 ### Security checklist
 
 - [ ] Set strong database credentials
