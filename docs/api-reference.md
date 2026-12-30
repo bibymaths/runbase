@@ -280,6 +280,23 @@ Submit a new job.
 }
 ```
 
+
+**Inputs are checked** against the tool's `input_schema_json` (JSON Schema,
+2020-12 unless the schema names another `$schema`); a tool without one
+accepts any inputs. A retry is checked against the tool's current schema.
+Inputs that do not match get `422`, with each problem:
+
+```json
+{
+  "code": "validation_error",
+  "detail": "The inputs do not match the tool's input schema (1 problem(s)).",
+  "errors": [{"path": "repeats", "message": "0 is less than the minimum of 1"}]
+}
+```
+
+Registering or updating a tool whose `input_schema_json` is not a valid JSON
+Schema gets `422` the same way.
+
 ### `POST /jobs/{public_id}/cancel`
 
 Cancel a running or pending job.

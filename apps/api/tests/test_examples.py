@@ -35,3 +35,10 @@ def test_there_is_an_example_for_every_runner():
 
     modes = {json.loads(p.read_text())["install_mode"] for p in EXAMPLES}
     assert modes >= {r["install_mode"] for r in list_runners()}
+
+
+@pytest.mark.parametrize("path", EXAMPLES, ids=[p.parent.name for p in EXAMPLES])
+def test_input_schemas_are_valid_json_schema(path):
+    from app.services.validation import check_schema
+
+    check_schema(json.loads(path.read_text()).get("input_schema_json"))

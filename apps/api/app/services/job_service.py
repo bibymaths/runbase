@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.errors import ConflictError, DomainValidationError, NotFoundError
 from app.models.job import Job, JobEvent, JobInput, JobResult
 from app.models.tool import Tool
+from app.services.validation import validate_inputs
 
 # Valid status transitions: source -> set of allowed targets
 _VALID_TRANSITIONS: dict[str, set[str]] = {
@@ -63,6 +64,7 @@ def submit_job(
         raise NotFoundError(f"Tool '{tool_slug}' not found.")
     if not tool.is_active:
         raise DomainValidationError(f"Tool '{tool_slug}' is not active.")
+    validate_inputs(tool.input_schema_json, input_json)
 
     job = Job(
         public_id=_generate_public_id(),
@@ -125,6 +127,10 @@ def retry_job(db: Session, public_id: str) -> Job:
     retryable = {"failed", "cancelled", "timed_out"}
     if original.status not in retryable:
         raise ConflictError("Only failed/cancelled/timed_out jobs can be retried.")
+    # The tool's schema may have changed since: check against the current one.
+    tool = db.get(Tool, original.tool_id)
+    for inp in original.inputs:
+        validate_inputs(tool.input_schema_json if tool else None, inp.input_json)
 
     new_job = Job(
         public_id=_generate_public_id(),
