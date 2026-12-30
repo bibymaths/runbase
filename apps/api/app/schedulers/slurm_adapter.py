@@ -34,6 +34,7 @@ from app.core.config import settings
 from app.core.errors import DomainValidationError
 from app.models.job import Job, JobEvent, JobInput
 from app.models.tool import Tool
+from app.runners.base import record_environment, setup_failure
 from app.runners.command import CommandRenderError
 from app.runners.local_runner import LocalRunner
 from app.runners.registry import runner_for
@@ -142,7 +143,14 @@ class SlurmAdapter(BaseScheduler):
         }
         return {k: v for k, v in opts.items() if v}
 
-    def write_script(self, job: Job, tool: Tool, command: list[str], workdir: Path) -> Path:
+    def write_script(
+        self,
+        job: Job,
+        tool: Tool,
+        command: list[str],
+        workdir: Path,
+        env: dict[str, str] | None = None,
+    ) -> Path:
         slurm_dir = workdir / ".slurm"
         slurm_dir.mkdir(parents=True, exist_ok=True)
         lines = [
@@ -156,6 +164,8 @@ class SlurmAdapter(BaseScheduler):
             "# Written by the worker; runs the tool's command in the job's folder.",
             f"export TMPDIR={shlex.quote(str(workdir / 'tmp'))}",
             'mkdir -p "$TMPDIR"',
+            # The runner's variables: an R library, a Julia depot, ...
+            *(f"export {key}={shlex.quote(value)}" for key, value in (env or {}).items()),
             shlex.join(command),
             "",
         ]
@@ -179,14 +189,21 @@ class SlurmAdapter(BaseScheduler):
             return
         job_input = db.query(JobInput).filter(JobInput.job_id == job.id).first()
         runner = runner_for(tool)
-        workdir = runner.prepare_workdir(job, tool)
+        # Set-up (a build, a restore) runs here, on the worker, before sbatch.
+        try:
+            workdir = runner.prepare_workdir(job, tool)
+        except Exception as exc:  # noqa: BLE001 - any set-up failure fails the job
+            self._fail_unsubmitted(db, job, setup_failure(exc))
+            return
         dependencies.stage_inputs(db, job, workdir)
         try:
+            env_info = runner.environment_info(tool)
             command = runner.render_command(tool, job_input, workdir)
         except CommandRenderError as exc:
             self._fail_unsubmitted(db, job, f"Command could not be rendered: {exc}")
             return
-        script = self.write_script(job, tool, command, workdir)
+        record_environment(db, job, env_info)
+        script = self.write_script(job, tool, command, workdir, runner.job_env(tool))
         try:
             proc = _run(["sbatch", "--parsable", str(script)])
         except SlurmUnreachable as exc:

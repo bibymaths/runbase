@@ -320,3 +320,55 @@ def test_a_finished_slurm_job_calls_the_after_job_hooks(slurm, adapter, db, monk
     assert [a["file_name"] for a in ctx.artifacts] == ["out.txt"]
     adapter.poll()  # once per job
     assert len(test_hooks.CALLS) == 1
+
+
+# ── Runners with set-up, environments and variables (stage 6) ───────────────
+
+
+def _tool_job(db, **tool) -> Job:
+    n = next(_n)
+    row = Tool(slug=f"slurm-rt-{n}", name="S", artifact_rules_json={"patterns": ["*.txt"]}, **tool)
+    db.add(row)
+    db.commit()
+    return job_service.submit_job(db, row.slug, input_json={"values": "1,2"})
+
+
+def test_a_failed_set_up_fails_the_job_with_the_reason(slurm, adapter, db):
+    slurm.mode("pending")
+    job = _tool_job(db, runtime_type="go", install_mode="executable",
+                    executable_path="/nonexistent/program")  # fmt: skip
+    adapter.poll()
+    job = _reload(db, job)
+    assert job.status == "failed"
+    assert "/nonexistent/program was not found" in job.failure_reason
+    assert not any(c.startswith("sbatch") for c in slurm.calls())
+
+
+def test_the_runners_variables_are_exported_and_its_environment_recorded(
+    slurm, adapter, db, tmp_path, monkeypatch
+):
+    """An R tool: the restore runs on the worker, R_LIBS goes into the script."""
+    slurm.mode("pending")
+    project = tmp_path / "rproj"
+    project.mkdir()
+    (project / "renv.lock").write_text('{"R": {"Version": "4.6.2"}, "Packages": {}}')
+    (project / "run.R").write_text("cat(1)\n")
+    bin_dir = tmp_path / "rbin"
+    bin_dir.mkdir()
+    (bin_dir / "Rscript").write_text(
+        f"#!{sys.executable}\nimport sys\n"
+        "if sys.argv[1:] == ['--version']: print('Rscript (R) version 4.6.2')\n"
+    )
+    (bin_dir / "Rscript").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{__import__('os').environ['PATH']}")
+    job = _tool_job(db, runtime_type="r", install_mode="r-script",
+                    source_reference=str(project), entrypoint="run.R")  # fmt: skip
+    adapter.poll()
+    job = _reload(db, job)
+    assert job.status == "queued", job.failure_reason
+    script = (Path(job.working_directory) / ".slurm" / "job.sbatch").read_text()
+    library = next(line for line in script.splitlines() if line.startswith("export R_LIBS="))
+    assert "/builds/" in library
+    assert script.index("export R_LIBS=") < script.index(str(project / "run.R"))
+    env = db.query(JobEvent).filter_by(job_id=job.id, event_type="env.resolved").one()
+    assert env.payload_json["manager"] == "renv"

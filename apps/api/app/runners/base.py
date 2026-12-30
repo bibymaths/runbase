@@ -32,6 +32,27 @@ _LOG_CHUNK_SIZE = 4096
 _SAFE_ENV_KEYS = {"PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP"}
 
 
+def setup_failure(exc: Exception) -> str:
+    """The reason a tool could not be set up, for the job's failure_reason."""
+    if isinstance(exc, CommandRenderError):
+        return str(exc)
+    return f"Could not set up the tool: {type(exc).__name__}: {exc}"
+
+
+def record_environment(db, job: Job, env_info: dict | None) -> None:
+    """Record what the job runs in (an ``env.resolved`` event), if anything."""
+    if env_info:
+        db.add(
+            JobEvent(
+                job_id=job.id,
+                level="info",
+                event_type="env.resolved",
+                message=f"Environment: {env_info.get('manager')}",
+                payload_json=env_info,
+            )
+        )
+
+
 class BaseRunner(ABC):
     """Abstract base class for job runners.
 
@@ -181,11 +202,7 @@ class BaseRunner(ABC):
             try:
                 workdir = self.prepare_workdir(job, tool)
             except Exception as exc:
-                reason = (
-                    str(exc)
-                    if isinstance(exc, CommandRenderError)
-                    else f"Could not set up the tool: {type(exc).__name__}: {exc}"
-                )
+                reason = setup_failure(exc)
                 logger.warning("Job %s: %s", job.public_id, reason)
                 transition_status(db, job.id, "failed", exit_code=-1, failure_reason=reason)
                 record_result(db, job.id, success=False, summary={"reason": "setup_failed"})
@@ -211,17 +228,8 @@ class BaseRunner(ABC):
                 record_result(db, job.id, success=False, summary={"reason": "invalid_tool"})
                 return
             extra = {"environment": env_info} if env_info else {}
-            if env_info:
-                db.add(
-                    JobEvent(
-                        job_id=job.id,
-                        level="info",
-                        event_type="env.resolved",
-                        message=f"Environment: {env_info.get('manager')}",
-                        payload_json=env_info,
-                    )
-                )
-                db.commit()
+            record_environment(db, job, env_info)
+            db.commit()
             logger.info("Executing command for job %s: %s", job.public_id, cmd)
 
             # Subprocess execution

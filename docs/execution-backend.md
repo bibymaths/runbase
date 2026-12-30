@@ -191,10 +191,16 @@ compute nodes only run the tool's command; they need no database access.
 
 Each poll of the worker:
 
-1. **Submits** every pending job: it prepares the job's working folder,
-   renders the command, writes `.slurm/job.sbatch` there and runs
-   `sbatch --parsable`. The SLURM job id is stored on the job
-   (`scheduler_job_id`) and the job becomes `queued`.
+1. **Submits** every pending job: it prepares the job's working folder
+   (and the tool's set-up: a cargo or Maven build, an renv restore, a
+   Julia instantiate, all on the worker and in the shared storage), records
+   the job's environment, renders the command, writes `.slurm/job.sbatch`
+   there, with the runner's variables (`R_LIBS`, `JULIA_DEPOT_PATH`)
+   exported before the command, and runs `sbatch --parsable`. The SLURM job
+   id is stored on the job (`scheduler_job_id`) and the job becomes
+   `queued`. A set-up that fails fails the job with its reason, before
+   `sbatch`. The compute nodes need the tool's runtime (R, Julia, Java, ...)
+   at the same paths as the worker.
 2. **Cancels** in SLURM (`scancel`) every job cancelled through the API since
    the last poll.
 3. **Updates states:** `squeue` for jobs SLURM still lists, `sacct` for the
