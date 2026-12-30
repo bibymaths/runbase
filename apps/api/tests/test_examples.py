@@ -29,3 +29,9 @@ def test_commands_need_no_shell(path):
     for token in shlex.split(template):
         assert token not in {">", ">>", "<", "|", "&&", "||", ";", "&"}, (path, token)
 
+
+def test_there_is_an_example_for_every_runner():
+    from app.runners.registry import list_runners
+
+    modes = {json.loads(p.read_text())["install_mode"] for p in EXAMPLES}
+    assert modes >= {r["install_mode"] for r in list_runners()}

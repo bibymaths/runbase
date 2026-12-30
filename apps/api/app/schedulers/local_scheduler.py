@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 from app.models.job import Job
+from app.models.tool import Tool
 from app.runners.local_runner import LocalRunner
+from app.runners.registry import runner_for
 from app.schedulers.base import BaseScheduler
 from app.services.job_service import transition_status
 
@@ -21,7 +23,8 @@ class LocalScheduler(BaseScheduler):
     """In-process scheduler backed by a :class:`ThreadPoolExecutor`.
 
     Polls the database for ``pending`` jobs, transitions them to ``queued``,
-    and dispatches each to a :class:`LocalRunner` in a worker thread.
+    and dispatches each in a worker thread to the runner registered for its
+    tool (``runner_for``: e.g. env-script), or the plain :class:`LocalRunner`.
     """
 
     def __init__(
@@ -46,13 +49,16 @@ class LocalScheduler(BaseScheduler):
         db: Session = self._session_factory()
         try:
             transition_status(db, job_id, "queued")
+            job = db.get(Job, job_id)
+            tool = db.get(Tool, job.tool_id) if job else None
+            runner = runner_for(tool) if tool else self._runner
         except Exception:
             logger.exception("Failed to transition job %s to queued.", job_id)
             return
         finally:
             db.close()
 
-        future = self._executor.submit(self._runner.run, job_id, self._db_url)
+        future = self._executor.submit(runner.run, job_id, self._db_url)
         with self._lock:
             self._active_futures[job_id] = future
 

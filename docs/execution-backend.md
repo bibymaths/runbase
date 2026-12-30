@@ -46,6 +46,7 @@ Subclasses must implement these four methods:
 | `PythonPypiRunner` | python | pypi | Installs a PyPI package into a venv, runs the entrypoint |
 | `CppSubmoduleRunner` | cpp | submodule | Checks out source, compiles with `make`/`cmake`, runs the binary |
 | `CppBinaryRunner` | cpp | binary | Runs a pre-compiled binary directly |
+| `EnvScriptRunner` | python | env-script | Runs a script inside a pixi or uv project's environment |
 
 ### Runner registry
 
@@ -57,11 +58,16 @@ _REGISTRY = {
     ("python", "pypi"):      PythonPypiRunner,
     ("cpp", "submodule"):    CppSubmoduleRunner,
     ("cpp", "binary"):       CppBinaryRunner,
+    ("python", "env-script"): EnvScriptRunner,
 }
 ```
 
-!!! note
-    The registry is not currently consulted by the scheduler. `LocalScheduler` instantiates `LocalRunner` directly, which is a concrete `BaseRunner` subclass that executes any tool as a local subprocess. The registry and named runner classes (`PythonSubmoduleRunner`, `CppBinaryRunner`, etc.) exist as the intended extension point for future work where the scheduler will select a runner based on the tool's `runtime_type` and `install_mode`.
+The worker picks each job's runner from the registry (`runner_for(tool)`),
+for the local scheduler and for SLURM alike; a combination with no runner
+registered runs with the plain `LocalRunner`. A runner can record what a job
+ran in by returning it from `environment_info(tool)`: the job gets an
+`env.resolved` event with it, and its result's summary an `environment`
+entry.
 
 New runners can be registered dynamically for future use:
 

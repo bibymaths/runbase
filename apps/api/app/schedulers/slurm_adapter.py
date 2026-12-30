@@ -35,6 +35,7 @@ from app.models.job import Job, JobEvent, JobInput
 from app.models.tool import Tool
 from app.runners.command import CommandRenderError
 from app.runners.local_runner import LocalRunner
+from app.runners.registry import runner_for
 from app.schedulers.base import BaseScheduler
 from app.services import artifact_service, log_service
 from app.services.job_service import record_result, transition_status
@@ -176,9 +177,10 @@ class SlurmAdapter(BaseScheduler):
         if job is None or tool is None or job.status != "pending":
             return
         job_input = db.query(JobInput).filter(JobInput.job_id == job.id).first()
-        workdir = self._runner.prepare_workdir(job, tool)
+        runner = runner_for(tool)
+        workdir = runner.prepare_workdir(job, tool)
         try:
-            command = self._runner.render_command(tool, job_input, workdir)
+            command = runner.render_command(tool, job_input, workdir)
         except CommandRenderError as exc:
             self._fail_unsubmitted(db, job, f"Command could not be rendered: {exc}")
             return

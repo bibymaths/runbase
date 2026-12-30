@@ -257,4 +257,12 @@ ALTER TABLE jobs ADD COLUMN scheduler_job_id VARCHAR(100);
 
 UPDATE alembic_version SET version_num='0003_scheduler_job_id' WHERE alembic_version.version_num = '0002_audit_log';
 
+-- Running upgrade 0003_scheduler_job_id -> 0004_env_script_install_mode
+
+ALTER TABLE tools DROP CONSTRAINT ck_tools_install_mode;
+
+ALTER TABLE tools ADD CONSTRAINT ck_tools_install_mode CHECK (install_mode IN ('submodule', 'pypi', 'binary', 'env-script'));
+
+UPDATE alembic_version SET version_num='0004_env_script_install_mode' WHERE alembic_version.version_num = '0003_scheduler_job_id';
+
 COMMIT;

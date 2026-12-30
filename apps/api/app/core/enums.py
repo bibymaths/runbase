@@ -22,6 +22,8 @@ class InstallMode(StrEnum):
     submodule = "submodule"
     pypi = "pypi"
     binary = "binary"
+    # A script run inside a pixi or uv project's environment (EnvScriptRunner).
+    env_script = "env-script"
 
 
 class EventLevel(StrEnum):

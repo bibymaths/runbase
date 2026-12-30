@@ -1,6 +1,6 @@
 # Tool Integration Templates
 
-This directory contains **four canonical integration templates**, one for each
+This directory contains **five canonical integration templates**, one for each
 combination of runtime type and install mode that Runbase supports.
 
 | Directory | Runtime | Install mode | Runner class |
@@ -9,6 +9,7 @@ combination of runtime type and install mode that Runbase supports.
 | `python-pypi/` | `python` | `pypi` | `PythonPypiRunner` |
 | `cpp-submodule/` | `cpp` | `submodule` | `CppSubmoduleRunner` |
 | `cpp-binary/` | `cpp` | `binary` | `CppBinaryRunner` |
+| `python-env-script/` | `python` | `env-script` | `EnvScriptRunner` |
 
 Each directory contains:
 
