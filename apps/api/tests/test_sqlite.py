@@ -129,3 +129,40 @@ def test_migrations_build_a_fresh_sqlite_file(tmp_path):
         assert {"jobs", "tools", "users", "artifacts"} <= set(inspect(engine).get_table_names())
     finally:
         engine.dispose()
+
+
+def test_workdir_placeholder_is_the_jobs_own_folder(tmp_path, monkeypatch):
+    """${workdir} in a command is the job's working folder, where artifacts are kept."""
+    from sqlalchemy.orm import Session
+
+    from app.models.artifact import Artifact
+    from app.workers import run_batch
+
+    url = f"sqlite:///{tmp_path}/workdir.db"
+    monkeypatch.setattr(settings, "database_url", url)
+    monkeypatch.setattr(settings, "artifact_storage_root", str(tmp_path / "storage"))
+    engine = create_engine_for(url)
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        tool_service.create_tool(
+            db,
+            ToolCreate(
+                slug="writes-to-workdir",
+                name="W",
+                runtime_type="python",
+                install_mode="pypi",
+                default_command_template=(
+                    f"{sys.executable} -c \"open('${{workdir}}/w.txt', 'w').write('ok')\""
+                ),
+                artifact_rules_json={"patterns": ["*.txt"]},
+            ),
+        )
+        job_id = job_service.submit_job(db, "writes-to-workdir").id
+
+    run_batch(batch_size=1, max_workers=1)
+    with Session(engine) as db:
+        job = db.get(Job, job_id)
+        assert job.status == "succeeded", job.failure_reason
+        assert [a.file_name for a in db.query(Artifact).filter_by(job_id=job_id)] == ["w.txt"]
+        assert (tmp_path / "storage" / "workdirs" / job_id / "w.txt").is_file()
+    engine.dispose()

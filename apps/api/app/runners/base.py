@@ -44,8 +44,10 @@ class BaseRunner(ABC):
         ...
 
     @abstractmethod
-    def render_command(self, tool: Tool, job_input: JobInput | None) -> list[str]:
-        """Build the command-line argument list for execution."""
+    def render_command(
+        self, tool: Tool, job_input: JobInput | None, workdir: Path | None = None
+    ) -> list[str]:
+        """Build the command-line argument list; ``${workdir}`` is ``workdir``."""
         ...
 
     @abstractmethod
@@ -169,7 +171,7 @@ class BaseRunner(ABC):
             job_input = db.query(JobInput).filter(JobInput.job_id == job.id).first()
 
             # Render command
-            cmd = self.render_command(tool, job_input)
+            cmd = self.render_command(tool, job_input, workdir)
             logger.info("Executing command for job %s: %s", job.public_id, cmd)
 
             # Subprocess execution

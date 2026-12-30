@@ -27,7 +27,9 @@ class LocalRunner(BaseRunner):
         workdir.mkdir(parents=True, exist_ok=True)
         return workdir
 
-    def render_command(self, tool: Tool, job_input: JobInput | None) -> list[str]:
+    def render_command(
+        self, tool: Tool, job_input: JobInput | None, workdir: Path | None = None
+    ) -> list[str]:
         """Render the tool's command template with input variables."""
         template = tool.default_command_template
         if not template:
@@ -37,7 +39,10 @@ class LocalRunner(BaseRunner):
         if job_input and job_input.input_json:
             input_vars = dict(job_input.input_json)
 
-        workdir = Path(settings.artifact_storage_root) / "workdirs" / "render"
+        # ${workdir} is the job's working folder; a placeholder when rendered
+        # without one (to preview a command).
+        if workdir is None:
+            workdir = Path(settings.artifact_storage_root) / "workdirs" / "render"
         return render_command_template(template, input_vars, workdir)
 
     def execute(self, job_id: str, db_url: str) -> None:

@@ -44,7 +44,9 @@ class CppSubmoduleRunner(BaseRunner):
 
         return workdir
 
-    def render_command(self, tool: Tool, job_input: JobInput | None) -> list[str]:
+    def render_command(
+        self, tool: Tool, job_input: JobInput | None, workdir: Path | None = None
+    ) -> list[str]:
         template = tool.default_command_template
         if not template:
             exe = tool.executable_path or "echo"
@@ -58,7 +60,10 @@ class CppSubmoduleRunner(BaseRunner):
         if tool.executable_path:
             input_vars["executable"] = str(Path(tool.executable_path).resolve())
 
-        workdir = Path(settings.artifact_storage_root) / "workdirs" / "render"
+        # ${workdir} is the job's working folder; a placeholder when rendered
+        # without one (to preview a command).
+        if workdir is None:
+            workdir = Path(settings.artifact_storage_root) / "workdirs" / "render"
         return render_command_template(template, input_vars, workdir)
 
     def execute(self, job_id: str, db_url: str) -> None:
