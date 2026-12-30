@@ -1,0 +1,42 @@
+name: Create GitHub Release
+
+# A maintainer pushes a vX.Y.Z tag; see CONTRIBUTING.md#releases.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The tag matches the versions in the project files
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          api=$(python3 -c "import tomllib; print(tomllib.load(open('apps/api/pyproject.toml','rb'))['project']['version'])")
+          root=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          web=$(python3 -c "import json; print(json.load(open('apps/web/package.json'))['version'])")
+          echo "tag $tag, api $api, package.json $root, apps/web $web"
+          if [ "$tag" != "$api" ] || [ "$tag" != "$root" ] || [ "$tag" != "$web" ]; then
+            echo "::error::The tag v$tag does not match the versions in the project files."
+            exit 1
+          fi
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The notes file is passed as a file, never pasted into a script.
+        run: |
+          notes="release_notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$notes" ]; then
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          fi
