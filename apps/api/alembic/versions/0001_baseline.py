@@ -81,9 +81,7 @@ def upgrade() -> None:
         sa.Column("is_active", sa.Boolean, nullable=False, server_default="1"),
         sa.Column("created_at", _TSTZ, server_default=sa.func.now()),
         sa.Column("updated_at", _TSTZ, server_default=sa.func.now()),
-        sa.CheckConstraint(
-            "runtime_type IN ('python', 'cpp')", name="ck_tools_runtime_type"
-        ),
+        sa.CheckConstraint("runtime_type IN ('python', 'cpp')", name="ck_tools_runtime_type"),
         sa.CheckConstraint(
             "install_mode IN ('submodule', 'pypi', 'binary')", name="ck_tools_install_mode"
         ),
@@ -252,9 +250,7 @@ def upgrade() -> None:
         ),
         sa.Column("category", sa.String(50), nullable=True),
         sa.Column("logical_name", sa.String(200), nullable=True),
-        sa.Column(
-            "storage_backend", sa.String(20), nullable=False, server_default="local"
-        ),
+        sa.Column("storage_backend", sa.String(20), nullable=False, server_default="local"),
         sa.Column("storage_key", sa.Text, nullable=True),
         sa.Column("file_name", sa.String(500), nullable=True),
         sa.Column("mime_type", sa.String(100), nullable=True),
@@ -288,21 +284,15 @@ def upgrade() -> None:
             unique=True,
         ),
         sa.Column("theme", sa.String(10), nullable=False, server_default="system"),
-        sa.Column(
-            "accent_color", sa.String(20), nullable=False, server_default="turquoise"
-        ),
-        sa.Column(
-            "particles_enabled", sa.Boolean, nullable=False, server_default="1"
-        ),
+        sa.Column("accent_color", sa.String(20), nullable=False, server_default="turquoise"),
+        sa.Column("particles_enabled", sa.Boolean, nullable=False, server_default="1"),
         sa.Column("created_at", _TSTZ, server_default=sa.func.now()),
         sa.Column("updated_at", _TSTZ, server_default=sa.func.now()),
         sa.CheckConstraint(
             "theme IN ('light', 'dark', 'system')", name="ck_user_preferences_theme"
         ),
     )
-    op.create_index(
-        "ix_user_preferences_user_id", "user_preferences", ["user_id"]
-    )
+    op.create_index("ix_user_preferences_user_id", "user_preferences", ["user_id"])
 
 
 def downgrade() -> None:
@@ -317,4 +307,3 @@ def downgrade() -> None:
     op.drop_table("tool_versions")
     op.drop_table("tools")
     op.drop_table("users")
-

@@ -1,4 +1,5 @@
 """AlgoCell API — FastAPI application factory."""
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from app.core.errors import register_exception_handlers
 from app.db.seed import seed_dev_user
 from app.db.session import SessionLocal
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db = SessionLocal()
@@ -21,6 +23,7 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
     yield
+
 
 app = FastAPI(
     title="AlgoCell API",

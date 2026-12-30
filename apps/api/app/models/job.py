@@ -23,7 +23,9 @@ class Job(Base):
     __tablename__ = "jobs"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    public_id: Mapped[str] = mapped_column(String(12), unique=True, nullable=False, default=_short_id)
+    public_id: Mapped[str] = mapped_column(
+        String(12), unique=True, nullable=False, default=_short_id
+    )
     user_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -55,7 +57,9 @@ class Job(Base):
     inputs: Mapped[list[JobInput]] = relationship("JobInput", back_populates="job")
     events: Mapped[list[JobEvent]] = relationship("JobEvent", back_populates="job")
     logs: Mapped[list[JobLog]] = relationship("JobLog", back_populates="job")
-    result: Mapped[JobResult | None] = relationship("JobResult", back_populates="job", uselist=False)
+    result: Mapped[JobResult | None] = relationship(
+        "JobResult", back_populates="job", uselist=False
+    )
     artifacts: Mapped[list[Artifact]] = relationship(  # noqa: F821
         "Artifact", back_populates="job"
     )

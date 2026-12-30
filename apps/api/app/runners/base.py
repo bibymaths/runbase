@@ -103,9 +103,7 @@ class BaseRunner(ABC):
             # CPU time limit — soft = timeout, hard = timeout + 60s grace
             if timeout_seconds and timeout_seconds > 0:
                 hard = timeout_seconds + 60
-                resource.setrlimit(
-                    resource.RLIMIT_CPU, (timeout_seconds, hard)
-                )
+                resource.setrlimit(resource.RLIMIT_CPU, (timeout_seconds, hard))
 
             # Address-space limit — 4 GiB
             _4GB = 4 * 1024 * 1024 * 1024
@@ -146,22 +144,17 @@ class BaseRunner(ABC):
 
             tool = db.query(Tool).filter(Tool.id == job.tool_id).first()
             if tool is None:
-                logger.error(
-                    "Tool %s not found for job %s.", job.tool_id, job_id
-                )
+                logger.error("Tool %s not found for job %s.", job.tool_id, job_id)
                 return
 
             hostname = socket.gethostname()
 
             # Transition: pending/queued → running (idempotent-safe)
             try:
-                transition_status(
-                    db, job.id, "running", runner_host=hostname
-                )
+                transition_status(db, job.id, "running", runner_host=hostname)
             except DomainValidationError:
                 logger.warning(
-                    "Job %s could not transition to running "
-                    "(current status: %s) — skipping.",
+                    "Job %s could not transition to running (current status: %s) — skipping.",
                     job_id,
                     job.status,
                 )
@@ -173,17 +166,11 @@ class BaseRunner(ABC):
             db.commit()
 
             # Get primary input
-            job_input = (
-                db.query(JobInput)
-                .filter(JobInput.job_id == job.id)
-                .first()
-            )
+            job_input = db.query(JobInput).filter(JobInput.job_id == job.id).first()
 
             # Render command
             cmd = self.render_command(tool, job_input)
-            logger.info(
-                "Executing command for job %s: %s", job.public_id, cmd
-            )
+            logger.info("Executing command for job %s: %s", job.public_id, cmd)
 
             # Subprocess execution
             timeout = job.timeout_seconds or settings.default_job_timeout
@@ -200,9 +187,7 @@ class BaseRunner(ABC):
                     chunk = pipe.read(_LOG_CHUNK_SIZE)
                     if not chunk:
                         break
-                    log_queue.put(
-                        (stream_type, chunk.decode("utf-8", errors="replace"))
-                    )
+                    log_queue.put((stream_type, chunk.decode("utf-8", errors="replace")))
 
             def _flush_log_queue() -> None:
                 """Drain the log queue and write chunks to DB (main thread)."""
@@ -237,16 +222,12 @@ class BaseRunner(ABC):
                 # Start non-daemon reader threads — they push chunks into the
                 # shared queue; no DB access from these threads.
                 if proc.stdout:
-                    t = threading.Thread(
-                        target=_stream, args=(proc.stdout, "stdout")
-                    )
+                    t = threading.Thread(target=_stream, args=(proc.stdout, "stdout"))
                     t.start()
                     threads.append(t)
 
                 if proc.stderr:
-                    t = threading.Thread(
-                        target=_stream, args=(proc.stderr, "stderr")
-                    )
+                    t = threading.Thread(target=_stream, args=(proc.stderr, "stderr"))
                     t.start()
                     threads.append(t)
 
@@ -295,9 +276,7 @@ class BaseRunner(ABC):
 
             except OSError as exc:
                 failure_reason = f"Failed to start process: {exc}"
-                logger.error(
-                    "Job %s process error: %s", job.public_id, exc
-                )
+                logger.error("Job %s process error: %s", job.public_id, exc)
                 for t in threads:
                     t.join()
                 _flush_log_queue()
@@ -341,9 +320,7 @@ class BaseRunner(ABC):
                     )
 
                 try:
-                    transition_status(
-                        db, job.id, "succeeded", exit_code=exit_code
-                    )
+                    transition_status(db, job.id, "succeeded", exit_code=exit_code)
                 except DomainValidationError:
                     logger.warning(
                         "Job %s could not transition to succeeded — skipping.",
@@ -395,9 +372,7 @@ class BaseRunner(ABC):
                     failure_reason="Unexpected runner error.",
                 )
             except Exception:
-                logger.exception(
-                    "Could not mark job %s as failed.", job_id
-                )
+                logger.exception("Could not mark job %s as failed.", job_id)
         finally:
             db.close()
             engine.dispose()

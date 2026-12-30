@@ -100,12 +100,7 @@ def get_artifact(db: Session, artifact_id: str) -> Artifact | None:
 
 def list_job_artifacts(db: Session, job_id: str) -> list[Artifact]:
     """Return all artifacts belonging to a job."""
-    return (
-        db.query(Artifact)
-        .filter(Artifact.job_id == job_id)
-        .order_by(Artifact.created_at)
-        .all()
-    )
+    return db.query(Artifact).filter(Artifact.job_id == job_id).order_by(Artifact.created_at).all()
 
 
 def get_artifact_path(artifact: Artifact) -> str:

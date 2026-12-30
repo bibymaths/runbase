@@ -27,7 +27,9 @@ class UserPreference(Base):
         String(36), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
     )
     theme: Mapped[str] = mapped_column(String(10), nullable=False, server_default="system")
-    accent_color: Mapped[str] = mapped_column(String(20), nullable=False, server_default="turquoise")
+    accent_color: Mapped[str] = mapped_column(
+        String(20), nullable=False, server_default="turquoise"
+    )
     particles_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="1")
     created_at: Mapped[str] = mapped_column(String, server_default=func.now())
     updated_at: Mapped[str] = mapped_column(String, server_default=func.now(), onupdate=func.now())

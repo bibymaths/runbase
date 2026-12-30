@@ -16,7 +16,9 @@ class JobRead(BaseModel):
     tool_id: str
     tool_version_id: str | None = None
     status: str = Field("pending", description="Current lifecycle status.")
-    submit_source: str | None = Field(None, description="How the job was submitted: 'api', 'retry', 'cli'.")
+    submit_source: str | None = Field(
+        None, description="How the job was submitted: 'api', 'retry', 'cli'."
+    )
     created_at: str | None = None
     queued_at: str | None = None
     started_at: str | None = None
@@ -59,10 +61,18 @@ class JobCreate(BaseModel):
     )
 
     tool_slug: str = Field(..., description="Slug of the tool to run.")
-    tool_version_id: str | None = Field(None, description="Pin to a specific tool version (optional).")
-    input_json: dict[str, Any] | None = Field(None, description="Freeform input parameters for the tool.")
-    submit_source: str | None = Field("api", description="Caller identifier: 'api', 'cli', 'scheduler'.")
-    timeout_seconds: int | None = Field(None, ge=1, le=86400, description="Hard wall-clock timeout in seconds.")
+    tool_version_id: str | None = Field(
+        None, description="Pin to a specific tool version (optional)."
+    )
+    input_json: dict[str, Any] | None = Field(
+        None, description="Freeform input parameters for the tool."
+    )
+    submit_source: str | None = Field(
+        "api", description="Caller identifier: 'api', 'cli', 'scheduler'."
+    )
+    timeout_seconds: int | None = Field(
+        None, ge=1, le=86400, description="Hard wall-clock timeout in seconds."
+    )
 
 
 class JobCancel(BaseModel):
@@ -77,7 +87,9 @@ class JobEventRead(BaseModel):
     id: str
     job_id: str
     level: str = Field(..., description="Severity: 'debug', 'info', 'warn', 'error'.")
-    event_type: str | None = Field(None, description="Dot-separated event identifier, e.g. 'job.submitted'.")
+    event_type: str | None = Field(
+        None, description="Dot-separated event identifier, e.g. 'job.submitted'."
+    )
     message: str | None = None
     payload_json: dict[str, Any] | None = None
     created_at: str | None = None
@@ -100,7 +112,9 @@ class JobResultRead(BaseModel):
     id: str
     job_id: str
     summary_json: dict[str, Any] | None = Field(None, description="High-level outcome summary.")
-    metrics_json: dict[str, Any] | None = Field(None, description="Quantitative metrics (e.g. bitscore).")
+    metrics_json: dict[str, Any] | None = Field(
+        None, description="Quantitative metrics (e.g. bitscore)."
+    )
     result_json: dict[str, Any] | None = Field(None, description="Full structured result payload.")
     completed_successfully: bool | None = None
     created_at: str | None = None

@@ -23,6 +23,7 @@ from app.services import job_service, tool_service
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
 
+
 def _get_db_session():
     from tests.conftest import _SessionLocal
 
@@ -49,9 +50,9 @@ class TestSanitizeEnv:
         """Only safe environment keys are propagated."""
         env = BaseRunner._sanitize_env()
         for key in env:
-            assert key in {
-                "PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP"
-            }, f"Unexpected key: {key}"
+            assert key in {"PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP"}, (
+                f"Unexpected key: {key}"
+            )
 
     def test_path_always_present(self) -> None:
         """PATH is always set even if missing from host env."""
@@ -142,19 +143,11 @@ class TestIdempotentTransitions:
             tool = _make_tool(db, f"idem-evt-{uuid4().hex[:6]}")
             job = job_service.submit_job(db, tool.slug)
 
-            initial_events = (
-                db.query(JobEvent)
-                .filter(JobEvent.job_id == job.id)
-                .count()
-            )
+            initial_events = db.query(JobEvent).filter(JobEvent.job_id == job.id).count()
 
             job_service.transition_status(db, job.id, "pending")
 
-            new_events = (
-                db.query(JobEvent)
-                .filter(JobEvent.job_id == job.id)
-                .count()
-            )
+            new_events = db.query(JobEvent).filter(JobEvent.job_id == job.id).count()
             assert new_events == initial_events + 1
 
             # At least one event should be marked idempotent
@@ -196,7 +189,8 @@ class TestRecordResult:
             job = job_service.submit_job(db, tool.slug)
 
             result = job_service.record_result(
-                db, job.id,
+                db,
+                job.id,
                 success=True,
                 summary={"artifacts_collected": 3},
                 metrics={"wall_time_s": 12.5},
@@ -217,7 +211,9 @@ class TestRecordResult:
 
             r1 = job_service.record_result(db, job.id, success=False)
             r2 = job_service.record_result(
-                db, job.id, success=True,
+                db,
+                job.id,
+                success=True,
                 summary={"updated": True},
             )
             assert r2.id == r1.id
@@ -234,7 +230,8 @@ class TestRecordResult:
             job = job_service.submit_job(db, tool.slug)
 
             result = job_service.record_result(
-                db, job.id,
+                db,
+                job.id,
                 success=True,
                 result_data={"alignment_score": 0.95},
             )

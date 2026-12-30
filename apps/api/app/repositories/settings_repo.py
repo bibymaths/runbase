@@ -28,8 +28,4 @@ class SettingsRepository(BaseRepository):
     # -- UserPreference (delegated from UserRepository for convenience) ----
 
     def get_preference(self, user_id: str) -> UserPreference | None:
-        return (
-            self.db.query(UserPreference)
-            .filter(UserPreference.user_id == user_id)
-            .first()
-        )
+        return self.db.query(UserPreference).filter(UserPreference.user_id == user_id).first()

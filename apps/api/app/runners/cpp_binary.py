@@ -35,13 +35,9 @@ class CppBinaryRunner(BaseRunner):
         if tool.executable_path:
             exe = Path(tool.executable_path)
             if not exe.is_file():
-                raise FileNotFoundError(
-                    f"Executable not found: {tool.executable_path}"
-                )
+                raise FileNotFoundError(f"Executable not found: {tool.executable_path}")
             if not os.access(exe, os.X_OK):
-                raise PermissionError(
-                    f"Executable is not runnable: {tool.executable_path}"
-                )
+                raise PermissionError(f"Executable is not runnable: {tool.executable_path}")
         else:
             raise ValueError("No executable_path configured for binary tool.")
 
@@ -116,17 +112,13 @@ class CppBinaryRunner(BaseRunner):
         """
         problems: list[str] = []
         if not tool.executable_path:
-            problems.append(
-                "executable_path is required for cpp/binary tools"
-            )
+            problems.append("executable_path is required for cpp/binary tools")
             return problems
 
         # If an executable path is configured, ensure it exists and is runnable.
         exe = Path(tool.executable_path)
         if not exe.is_file():
-            problems.append(
-                f"Executable not found at '{tool.executable_path}'."
-            )
+            problems.append(f"Executable not found at '{tool.executable_path}'.")
         elif not os.access(exe, os.X_OK):
             problems.append(
                 f"Executable at '{tool.executable_path}' is not runnable "

@@ -202,13 +202,9 @@ class TestPythonSubmoduleRenderCommand:
                 " --output ${workdir}/result.txt --mode ${mode}"
             ),
         )
-        job_input = _make_job_input(
-            {"input_file": "/data/seq.fasta", "mode": "thorough"}
-        )
+        job_input = _make_job_input({"input_file": "/data/seq.fasta", "mode": "thorough"})
         runner = PythonSubmoduleRunner()
-        with patch(
-            "app.runners.python_submodule.settings"
-        ) as mock_settings:
+        with patch("app.runners.python_submodule.settings") as mock_settings:
             mock_settings.artifact_storage_root = "/storage"
             cmd = runner.render_command(tool, job_input)
 
@@ -221,9 +217,7 @@ class TestPythonSubmoduleRenderCommand:
     def test_default_mode_injected_when_missing(self) -> None:
         tool = _make_tool(
             source_reference="/src",
-            default_command_template=(
-                "python -m mytool --mode ${mode}"
-            ),
+            default_command_template=("python -m mytool --mode ${mode}"),
         )
         # input_json has no 'mode' key — runner should inject "fast"
         job_input = _make_job_input({})
@@ -273,9 +267,7 @@ class TestPythonSubmodulePrepareWorkdir:
 
         assert workdir.is_dir()
 
-    def test_missing_source_reference_still_returns_workdir(
-        self, tmp_path: Path
-    ) -> None:
+    def test_missing_source_reference_still_returns_workdir(self, tmp_path: Path) -> None:
         tool = _make_tool(source_reference="/nonexistent/path")
         job = MagicMock()
         job.id = "job-456"
@@ -500,9 +492,7 @@ class TestPythonPypiPrepareWorkdir:
             with patch.object(
                 PythonPypiRunner, "_is_importable", return_value=False
             ) as mock_importable:
-                with patch.object(
-                    PythonPypiRunner, "_pip_install"
-                ) as mock_pip:
+                with patch.object(PythonPypiRunner, "_pip_install") as mock_pip:
                     runner.prepare_workdir(job, tool)
 
         mock_importable.assert_called_once_with("nonexistent_pkg_xyz")
@@ -516,9 +506,7 @@ class TestPythonPypiPrepareWorkdir:
 
         with patch("app.runners.python_pypi.settings") as mock_settings:
             mock_settings.artifact_storage_root = str(tmp_path / "storage")
-            with patch.object(
-                PythonPypiRunner, "_pip_install"
-            ) as mock_pip:
+            with patch.object(PythonPypiRunner, "_pip_install") as mock_pip:
                 runner.prepare_workdir(job, tool)
 
         mock_pip.assert_not_called()
@@ -651,9 +639,7 @@ class TestCppSubmoduleRenderCommand:
 
 
 class TestCppSubmodulePrepareWorkdir:
-    def test_creates_workdir_when_executable_exists(
-        self, tmp_path: Path
-    ) -> None:
+    def test_creates_workdir_when_executable_exists(self, tmp_path: Path) -> None:
         exe = tmp_path / "wordcount"
         exe.write_bytes(b"ELF")
 
@@ -671,9 +657,7 @@ class TestCppSubmodulePrepareWorkdir:
 
         assert workdir.is_dir()
 
-    def test_triggers_build_when_executable_missing(
-        self, tmp_path: Path
-    ) -> None:
+    def test_triggers_build_when_executable_missing(self, tmp_path: Path) -> None:
         tool = _make_tool(
             source_reference=str(tmp_path),
             executable_path=str(tmp_path / "build" / "wordcount"),

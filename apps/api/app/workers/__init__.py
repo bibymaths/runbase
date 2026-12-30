@@ -113,9 +113,7 @@ def run_batch(batch_size: int | None = None, max_workers: int = 4) -> int:
         db.close()
         engine.dispose()
 
-    logger.info(
-        "Batch worker dispatched %d jobs. Waiting for completion.", dispatched
-    )
+    logger.info("Batch worker dispatched %d jobs. Waiting for completion.", dispatched)
     scheduler.shutdown(wait=True)
     logger.info("Batch worker finished.")
     return dispatched

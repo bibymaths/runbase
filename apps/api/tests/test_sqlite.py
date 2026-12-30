@@ -87,9 +87,7 @@ def test_worker_runs_a_job_end_to_end_on_a_sqlite_file(tmp_path, monkeypatch):
                 name="Hello",
                 runtime_type="python",
                 install_mode="pypi",
-                default_command_template=(
-                    f"{sys.executable} -c \"print('hello ${{name}}')\""
-                ),
+                default_command_template=(f"{sys.executable} -c \"print('hello ${{name}}')\""),
             ),
         )
         job = job_service.submit_job(db, "hello", input_json={"name": "sqlite"})

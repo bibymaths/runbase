@@ -228,9 +228,7 @@ def transition_status(
 
     allowed = _VALID_TRANSITIONS.get(job.status, set())
     if new_status not in allowed:
-        raise DomainValidationError(
-            f"Invalid transition: '{job.status}' -> '{new_status}'."
-        )
+        raise DomainValidationError(f"Invalid transition: '{job.status}' -> '{new_status}'.")
 
     job.status = new_status
 

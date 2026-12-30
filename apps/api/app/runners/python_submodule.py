@@ -113,13 +113,9 @@ class PythonSubmoduleRunner(BaseRunner):
         """
         problems: list[str] = []
         if not tool.source_reference:
-            problems.append(
-                "source_reference is required for python/submodule tools"
-            )
+            problems.append("source_reference is required for python/submodule tools")
         if not tool.default_command_template and not tool.entrypoint:
-            problems.append(
-                "either default_command_template or entrypoint must be set"
-            )
+            problems.append("either default_command_template or entrypoint must be set")
         return problems
 
     @staticmethod
@@ -129,9 +125,7 @@ class PythonSubmoduleRunner(BaseRunner):
             return
         src = Path(tool.source_reference)
         if not src.is_dir():
-            raise FileNotFoundError(
-                f"Source reference directory does not exist: {src}"
-            )
+            raise FileNotFoundError(f"Source reference directory does not exist: {src}")
         logger.info("Installing Python submodule tool from %s …", src)
         subprocess.check_call(
             [sys.executable, "-m", "pip", "install", "-e", str(src), "--quiet"],
