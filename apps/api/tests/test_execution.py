@@ -465,9 +465,10 @@ class TestArtifactService:
             artifacts = artifact_service.list_job_artifacts(db, job.id)
             assert len(artifacts) >= 1
 
-            # Resolve path
-            full_path = artifact_service.get_artifact_path(artifact)
-            assert Path(full_path).exists()
+            # It is in the configured storage
+            from app.storage import get_storage
+
+            assert get_storage().exists(artifact.storage_key)
         finally:
             db.close()
 

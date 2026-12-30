@@ -116,6 +116,9 @@ reads `infra/.env` at build time. Real environment variables win over both.
 | `ADMIN_PASSWORD` | empty | Their password (12+ characters) |
 | `SCHEDULER` | `local` | Where the worker runs jobs: `local` or `slurm` |
 | `SLURM_PARTITION`, `SLURM_ACCOUNT`, `SLURM_QOS`, `SLURM_TIME`, `SLURM_MEM`, `SLURM_CPUS_PER_TASK` | empty | Options for every SLURM job; empty ones are left to the cluster |
+| `STORAGE_BACKEND` | `local` | Where artifacts are kept: `local` or `s3` |
+| `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`, `S3_REGION`, `S3_PREFIX` | empty | `STORAGE_BACKEND=s3`; the bucket is required in production |
+| `RETENTION_WORKDIR_DAYS`, `RETENTION_ARTIFACT_DAYS` | `0` | Days after a job finished until `python -m app.cleanup --apply` deletes its folder or artifacts; 0 keeps them |
 | `ENV_FILE` | `infra/.env` and `apps/api/.env` | Which `.env` files the API reads, separated by `:`; empty for none |
 
 ### Production
@@ -217,20 +220,41 @@ tables on first start.
 - Set `DEBUG=false`
 - SQLite suits one machine with one API process and one worker; for several API processes or hosts, use PostgreSQL (e.g. a managed instance such as AWS RDS or Cloud SQL)
 - Configure `CORS_ORIGINS` to match your frontend domain
-- Mount a persistent volume for `ARTIFACT_STORAGE_ROOT`, or switch to S3/MinIO
+- Mount a persistent volume for `ARTIFACT_STORAGE_ROOT`, or keep artifacts in S3 (`STORAGE_BACKEND=s3`)
 
 ### Artifact storage
 
-In development, artifacts are stored on the local filesystem under `storage_data/`. The `LocalStorageBackend` class in `app/storage/local.py` provides:
+Artifacts go through one storage interface (`app/storage/__init__.py`, the
+same as studybase's): `put`, `open`, `url`, `delete`, `exists`, `size` and
+`keys`. `STORAGE_BACKEND` chooses where they are kept:
 
-```python
-save(data, filename, sub="uploads")  # Store file, return relative path
-get_path(storage_path)               # Resolve to absolute path
-delete(storage_path)                 # Remove file
-url(storage_path)                    # Return /files/{path} URL
+- `local` (default): files under `ARTIFACT_STORAGE_ROOT/artifacts/`;
+- `s3`: objects in `S3_BUCKET_NAME` under `S3_PREFIX`, on AWS or any
+  S3-compatible service (`S3_ENDPOINT_URL`, e.g. MinIO). Install the extra:
+  `uv sync --extra s3`. With studybase in the same bucket, give each its own
+  prefix.
+
+Jobs' working folders always stay on the local filesystem, because runners
+need real files; a job's artifacts are copied into the storage when it
+succeeds. Downloads (`GET /artifacts/{id}/download`, with a login) stream from
+the storage, and deleting an artifact deletes its stored file too.
+
+### Retention
+
+`RETENTION_WORKDIR_DAYS` and `RETENTION_ARTIFACT_DAYS` delete a finished job's
+working folder and its artifacts that many days after it finished; `0`, the
+default, keeps them for ever. Nothing is deleted on its own: run the cleanup,
+for example daily from cron.
+
+```bash
+cd apps/api
+uv run python -m app.cleanup            # shows what is due (a dry run)
+uv run python -m app.cleanup --apply    # deletes it
 ```
 
-For production, replace with an S3-compatible backend using the same interface. The `StorageBackend` enum already includes an `s3` value.
+Jobs that have not finished are never touched, only folders inside
+`ARTIFACT_STORAGE_ROOT` are deleted, and each deletion is a
+`retention.cleanup` event on the job.
 
 ### Worker deployment
 

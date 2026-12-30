@@ -72,8 +72,28 @@ class Settings(BaseSettings):
     # applied separately (python -m app.db.migrate).
     auto_migrate: bool = True
 
-    # Folder for job working directories, uploads and artifacts.
+    # Folder for job working directories (always local), and for artifacts with
+    # STORAGE_BACKEND=local.
     artifact_storage_root: str = "storage_data"
+    # Where artifacts are kept: local (ARTIFACT_STORAGE_ROOT) or s3 (S3 or an
+    # S3-compatible service such as MinIO; the S3_* settings below; install
+    # the "s3" extra).
+    storage_backend: Literal["local", "s3"] = "local"
+    # STORAGE_BACKEND=s3.  S3_ENDPOINT_URL for MinIO and the like (e.g.
+    # http://localhost:9000); unset for AWS.  Credentials may also come from
+    # the usual AWS settings (AWS_ACCESS_KEY_ID, ~/.aws, an instance role).
+    s3_endpoint_url: str | None = None
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: str | None = None
+    s3_bucket_name: str | None = None
+    s3_region: str | None = None
+    # Key prefix inside the bucket, e.g. a deployment name (studybase uses
+    # S3_PREFIX the same way, so both can share one bucket).
+    s3_prefix: str = ""
+    # Retention, in days after a job finished; 0 keeps them for ever (the
+    # default).  python -m app.cleanup shows what is due, --apply deletes it.
+    retention_workdir_days: int = Field(0, ge=0)
+    retention_artifact_days: int = Field(0, ge=0)
 
     # Job execution: the timeout a job gets when it names none, and the most
     # a job may ask for (seconds).
@@ -137,6 +157,8 @@ class Settings(BaseSettings):
             problems.append(
                 "ADMIN_USERNAME and ADMIN_PASSWORD (12+ characters) are needed for single-user"
             )
+        if self.storage_backend == "s3" and not self.s3_bucket_name:
+            problems.append("STORAGE_BACKEND is s3 but S3_BUCKET_NAME is not set")
         origins = self.cors_origin_list()
         if "*" in origins:
             problems.append("CORS_ORIGINS is '*': list the allowed origins instead")
