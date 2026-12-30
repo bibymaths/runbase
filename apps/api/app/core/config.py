@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     #     postgresql+psycopg://user:password@host:5432/dbname
     # A relative SQLite path is resolved from the working directory.
     database_url: str = "sqlite:///./data/app.db"
+    # Run the Alembic migrations when the API starts.  Turn off when they are
+    # applied separately (python -m app.db.migrate).
+    auto_migrate: bool = True
 
     # Storage
     artifact_storage_root: str = "storage_data"

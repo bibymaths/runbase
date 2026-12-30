@@ -5,7 +5,9 @@ Revises:
 Create Date: 2026-03-26
 
 Baseline migration that creates all tables for the AlgoCell platform.
-This matches packages/db/schema.sql and the SQLAlchemy ORM models.
+The migrations are the one source of the schema: the ORM models match them
+(tests/test_migrations.py), and packages/db/schema.sql is generated from
+them (scripts/dump_schema.py).
 
 Design notes
 ------------
@@ -16,7 +18,7 @@ Design notes
   the ``postgresql_dialect_opts`` trick is used via a custom ``JSONB`` type
   imported from ``sqlalchemy.dialects.postgresql``.  On SQLite the column
   falls back gracefully to plain TEXT.
-- CHECK constraints that match ``packages/db/schema.sql`` are included.
+- CHECK constraints enforce the enum values of ``app/core/enums.py``.
   They are active only on PostgreSQL; SQLite supports most CHECK constraints
   but skips them silently if the dialect doesn't enforce them.
 """

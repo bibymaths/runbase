@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -45,8 +46,8 @@ class ToolRead(BaseModel):
         None, description="Default CPU/memory resource hints."
     )
     is_active: bool = Field(True, description="Whether new jobs can be submitted for this tool.")
-    created_at: str | None = None
-    updated_at: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class ToolSummary(BaseModel):
@@ -152,7 +153,7 @@ class ToolVersionRead(BaseModel):
     install_manifest_json: dict[str, Any] | None = None
     command_template: str | None = None
     compatibility_notes: str | None = None
-    created_at: str | None = None
+    created_at: datetime | None = None
 
 
 # Literal type used only in delete response

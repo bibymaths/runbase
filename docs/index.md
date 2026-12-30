@@ -30,7 +30,7 @@ No Docker needed: the default database is a SQLite file
 ```bash
 cd apps/api
 uv sync --extra dev
-uv run alembic upgrade head
+uv run python -m app.db.migrate   # the API also migrates at start-up
 uv run uvicorn app.main:app --reload --port 8000
 ```
 

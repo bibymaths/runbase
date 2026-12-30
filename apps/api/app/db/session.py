@@ -49,6 +49,10 @@ def create_engine_for(url: str, **kwargs: Any) -> Engine:
     WAL journalling for a file (readers do not block the writer).
     """
     options = {**engine_options(url), **kwargs}
+    if "poolclass" in kwargs:
+        # The caller chose the pool (e.g. NullPool for migrations): its own sizes.
+        options.pop("pool_size", None)
+        options.pop("max_overflow", None)
     if make_url(url).get_backend_name() != "sqlite":
         return create_engine(url, **options)
 

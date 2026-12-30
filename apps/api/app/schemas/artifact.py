@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -19,7 +21,7 @@ class ArtifactRead(BaseModel):
     size_bytes: int | None = Field(None, description="File size in bytes.")
     sha256: str | None = Field(None, description="SHA-256 hex digest of the file.")
     is_primary: bool = Field(False, description="Whether this is the primary result artifact.")
-    created_at: str | None = None
+    created_at: datetime | None = None
     download_url: str | None = Field(None, description="Convenience URL to download this artifact.")
 
 

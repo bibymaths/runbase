@@ -48,7 +48,7 @@ Name the driver in the URL: `postgresql+psycopg://` (psycopg 3, the
 ```bash
 cd apps/api
 uv sync --extra dev
-uv run alembic upgrade head          # create or update the tables
+uv run python -m app.db.migrate      # create or update the tables (the API also does this at start-up)
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
@@ -91,6 +91,7 @@ All configuration is managed through environment variables. Copy `infra/.env.exa
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///./data/app.db` | SQLAlchemy URL: a SQLite file (relative to the working directory), or `postgresql+psycopg://user:password@host:5432/db` |
 | `APP_NAME` | `AlgoCell API` | Application name |
+| `AUTO_MIGRATE` | `true` | Apply the Alembic migrations when the API starts |
 | `DEBUG` | `false` | Enable debug mode |
 | `ARTIFACT_STORAGE_ROOT` | `storage_data` | Local directory for artifact files |
 | `MAX_JOB_TIMEOUT` | `86400` | Maximum allowed job timeout (seconds) |
@@ -112,22 +113,26 @@ Frontend configuration:
 
 ## Database migrations
 
-AlgoCell uses Alembic for schema migrations. The migration environment is configured in `apps/api/alembic/`.
+The schema has one source: the Alembic migrations in `apps/api/alembic/versions/`.
+The API applies them to `DATABASE_URL` when it starts (`AUTO_MIGRATE=true`, the
+default); set `AUTO_MIGRATE=false` to apply them yourself:
 
 ```bash
 cd apps/api
 
 # Apply all migrations
-alembic upgrade head
+uv run python -m app.db.migrate
 
 # Generate a new migration from model changes
-alembic revision --autogenerate -m "add new column"
+uv run alembic revision --autogenerate -m "add new column"
 
 # Downgrade one step
-alembic downgrade -1
+uv run python -m app.db.migrate downgrade -1
 ```
 
-The initial schema is also available as raw SQL in `packages/db/schema.sql` for Docker-based initialization.
+`packages/db/schema.sql` is generated from the migrations for reading only
+(`python apps/api/scripts/dump_schema.py`); CI checks that it is up to date.
+See `packages/db/migrations-notes.md` for how to change the schema.
 
 ---
 
@@ -148,13 +153,13 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ../packages/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
 
 volumes:
   postgres_data:
 ```
 
-The schema file is mounted into `/docker-entrypoint-initdb.d/` so PostgreSQL executes it on first start.
+The container starts an empty database; the API's migrations create the
+tables on first start.
 
 ---
 

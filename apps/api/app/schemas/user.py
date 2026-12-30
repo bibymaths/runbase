@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -13,8 +15,8 @@ class UserRead(BaseModel):
     display_name: str | None = None
     role: str = "user"
     is_active: bool = True
-    created_at: str | None = None
-    updated_at: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class UserCreate(BaseModel):

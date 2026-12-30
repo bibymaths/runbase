@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -19,11 +20,11 @@ class JobRead(BaseModel):
     submit_source: str | None = Field(
         None, description="How the job was submitted: 'api', 'retry', 'cli'."
     )
-    created_at: str | None = None
-    queued_at: str | None = None
-    started_at: str | None = None
-    finished_at: str | None = None
-    cancelled_at: str | None = None
+    created_at: datetime | None = None
+    queued_at: datetime | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    cancelled_at: datetime | None = None
     timeout_seconds: int | None = None
     retry_count: int = 0
     working_directory: str | None = None
@@ -42,8 +43,8 @@ class JobSummary(BaseModel):
     tool_id: str
     status: str
     submit_source: str | None = None
-    created_at: str | None = None
-    finished_at: str | None = None
+    created_at: datetime | None = None
+    finished_at: datetime | None = None
 
 
 class JobCreate(BaseModel):
@@ -92,7 +93,7 @@ class JobEventRead(BaseModel):
     )
     message: str | None = None
     payload_json: dict[str, Any] | None = None
-    created_at: str | None = None
+    created_at: datetime | None = None
 
 
 class JobLogRead(BaseModel):
@@ -103,7 +104,7 @@ class JobLogRead(BaseModel):
     stream_type: str = Field(..., description="Log stream: 'stdout', 'stderr', or 'system'.")
     chunk_index: int = Field(..., description="Zero-based ordered chunk index.")
     content: str | None = None
-    created_at: str | None = None
+    created_at: datetime | None = None
 
 
 class JobResultRead(BaseModel):
@@ -117,8 +118,8 @@ class JobResultRead(BaseModel):
     )
     result_json: dict[str, Any] | None = Field(None, description="Full structured result payload.")
     completed_successfully: bool | None = None
-    created_at: str | None = None
-    updated_at: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class JobInputRead(BaseModel):
@@ -129,7 +130,7 @@ class JobInputRead(BaseModel):
     input_json: dict[str, Any] | None = None
     normalized_cli_args_json: dict[str, Any] | None = None
     uploaded_input_manifest_json: dict[str, Any] | None = None
-    created_at: str | None = None
+    created_at: datetime | None = None
 
 
 # Allowed status values for filtering
