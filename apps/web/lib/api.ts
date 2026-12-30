@@ -25,6 +25,21 @@ async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
   return (await request(path, options)).json();
 }
 
+/** Download a file from the API with the login token, then save it under a name. */
+async function downloadFile(path: string, fileName: string): Promise<void> {
+  const blob = await (await request(path)).blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** A finished job's provenance as an RO-Crate zip. */
+const downloadRoCrate = (publicId: string) =>
+  downloadFile(`/jobs/${publicId}/ro-crate`, `${publicId}-ro-crate.zip`);
+
 /** Download an artifact with the login token, then save it under its name. */
 async function downloadArtifact(artifactId: string, fileName: string): Promise<void> {
   const blob = await (await request(`/artifacts/${artifactId}/download`)).blob();
@@ -102,6 +117,7 @@ export const api = {
   getJobDependencies: (publicId: string) => fetchApi<unknown>(`/jobs/${publicId}/dependencies`),
   createPipeline: (data: Record<string, unknown>) => fetchApi<unknown>('/pipelines', { method: 'POST', body: JSON.stringify(data) }),
   downloadArtifact,
+  downloadRoCrate,
   streamJobLogs,
   getPreferences: () => fetchApi<unknown>('/preferences'),
   updatePreferences: (data: Record<string, unknown>) => fetchApi<unknown>('/preferences', { method: 'PUT', body: JSON.stringify(data) }),

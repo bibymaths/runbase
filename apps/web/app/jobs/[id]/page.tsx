@@ -16,6 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Job, JobLog, Artifact, JobEvent, JobStatus } from "@/types";
 import { api } from "@/lib/api";
 import { JobDependencies } from "@/components/jobs/dependencies";
+
+const TERMINAL = new Set(["succeeded", "failed", "cancelled", "timed_out"]);
 import { toast } from "sonner";
 import {
   Download,
@@ -377,6 +379,24 @@ export default function JobDetailPage() {
         <MetaCard label="Retries" value={String(j.retry_count)} />
         <MetaCard label="Runner" value={j.runner_host ?? "—"} />
       </div>
+
+      {TERMINAL.has(j.status) && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <button
+            type="button"
+            onClick={() =>
+              api.downloadRoCrate(publicId).catch((err: Error) => toast.error(err.message))
+            }
+            className="inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] px-3 py-1.5 hover:border-accent-400"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download provenance (RO-Crate)
+          </button>
+          <span className="text-xs text-[hsl(var(--muted-foreground))]">
+            Inputs, tool and environment, outputs with checksums, logs and times, in one zip.
+          </span>
+        </div>
+      )}
 
       <JobDependencies publicId={publicId} />
 

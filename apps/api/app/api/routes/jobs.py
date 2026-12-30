@@ -32,7 +32,7 @@ from app.schemas.job import (
     JobSummary,
     StreamTypeFilter,
 )
-from app.services import audit_service, job_service, log_service, stats_service
+from app.services import audit_service, job_service, log_service, ro_crate, stats_service
 
 # Every route needs a login; a user may cancel or retry only their own jobs.
 router = APIRouter(prefix="/jobs", tags=["jobs"], dependencies=[Depends(require_user)])
@@ -198,6 +198,35 @@ def retry_job(
         raise
     audit_service.record(db, user, "job.retry", "job", new_job.public_id, {"retry_of": public_id})
     return JobRead.model_validate(new_job)
+
+
+@router.get(
+    "/{public_id}/ro-crate",
+    summary="The job's provenance as an RO-Crate (zip)",
+    responses={
+        200: {"content": {"application/zip": {}}, "description": "The RO-Crate"},
+        409: {"description": "The job has not finished"},
+    },
+)
+def get_job_ro_crate(public_id: str, db: Session = Depends(get_db)) -> StreamingResponse:
+    """A zip RO-Crate (Process Run Crate profile) of a finished job: its inputs, the
+    tool and its environment's lock hash, its outputs with their SHA-256, its logs,
+    its times and who ran it."""
+    job = _get_job_or_404(public_id, db)
+    crate = ro_crate.build(db, job)
+
+    def chunks():
+        try:
+            while chunk := crate.read(1 << 16):
+                yield chunk
+        finally:
+            crate.close()
+
+    return StreamingResponse(
+        chunks(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{public_id}-ro-crate.zip"'},
+    )
 
 
 @router.get(

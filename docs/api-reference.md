@@ -459,6 +459,22 @@ those jobs, which must exist (`404`) and be the caller's own (`403`, admins
 excepted). It can only name jobs that already exist, so it cannot make a
 cycle.
 
+### `GET /jobs/{public_id}/ro-crate`
+
+A finished job's provenance as a zip [RO-Crate](https://www.researchobject.org/ro-crate/)
+(RO-Crate 1.1, the [Process Run Crate](https://w3id.org/ro/wfrun/process/0.5)
+profile): `ro-crate-metadata.json`, the outputs in `outputs/` and the logs in
+`logs/`. The metadata describes the run (a `CreateAction`): the tool and its
+version, the environment's lock file hash (env-script tools), each input, each
+output with its SHA-256, the start and end times, whether it succeeded (and
+the error if not) and who ran it. `RO_CRATE_LICENSE` sets the crate's licence.
+A job that has not finished gets `409`. The job page offers it as "Download
+provenance".
+
+To archive or cite a run, deposit the zip as it is: Zenodo and WorkflowHub
+accept RO-Crates, and the metadata travels with the files. The crates pass
+the RO-Crate validator (`rocrate-validator validate -p process-run-crate-0.5`).
+
 ### `GET /jobs/{public_id}/dependencies`
 
 `{"depends_on": [{"alias": "prepare", "job": {…}}], "needed_by": [{…}]}`
