@@ -34,18 +34,22 @@ def _handle_signal(signum: int, frame: object) -> None:
 
 
 def run_worker(
-    poll_interval: float = 2.0,
-    max_workers: int = 4,
+    poll_interval: float | None = None,
+    max_workers: int | None = None,
 ) -> None:
     """Start the worker poll loop.
 
     Parameters
     ----------
     poll_interval:
-        Seconds between each poll cycle.
+        Seconds between each poll cycle (default: WORKER_POLL_INTERVAL).
     max_workers:
-        Maximum concurrent jobs in the thread pool.
+        Maximum concurrent jobs in the thread pool (default: WORKER_CONCURRENCY).
     """
+    if poll_interval is None:
+        poll_interval = settings.worker_poll_interval
+    if max_workers is None:
+        max_workers = settings.worker_concurrency
     global _shutdown_requested
     _shutdown_requested = False
 
@@ -73,7 +77,7 @@ def run_worker(
         logger.info("Worker stopped.")
 
 
-def run_batch(batch_size: int | None = None, max_workers: int = 4) -> int:
+def run_batch(batch_size: int | None = None, max_workers: int | None = None) -> int:
     """Process up to *batch_size* pending jobs, then exit.
 
     Returns the number of jobs dispatched.  Useful for cron-style
@@ -86,6 +90,8 @@ def run_batch(batch_size: int | None = None, max_workers: int = 4) -> int:
     else:
         size = batch_size
 
+    if max_workers is None:
+        max_workers = settings.worker_concurrency
     if size <= 0:
         raise ValueError(f"batch_size must be a positive integer, got {size}.")
     db_url = settings.database_url

@@ -41,7 +41,6 @@ API docs: [http://localhost:8000/docs](http://localhost:8000/docs)
 ```bash
 cd apps/web
 npm install
-echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
 npm run dev
 ```
 

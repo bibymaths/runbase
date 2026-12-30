@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import os
 
+# Read no .env file: a developer's settings must not leak into the tests.
+os.environ["ENV_FILE"] = ""
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker

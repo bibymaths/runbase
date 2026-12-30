@@ -7,6 +7,7 @@ import type { UserPreference } from "@/types";
 import { toast } from "sonner";
 import { Sun, Moon, Monitor, Check } from "lucide-react";
 import { AccentPicker } from "@/components/ui/accent-picker";
+import { projectName } from "@/lib/project";
 
 const THEME_OPTIONS = [
   { value: "light", label: "Light", icon: Sun },
@@ -57,7 +58,7 @@ export default function SettingsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
-          Customize your Runbase experience.
+          Customize your {projectName} experience.
         </p>
       </div>
 
@@ -139,7 +140,7 @@ export default function SettingsPage() {
       {/* Platform info */}
       <section className="space-y-2 text-xs text-[hsl(var(--muted-foreground))]">
         <p>
-          <span className="font-medium text-[hsl(var(--foreground))]">Runbase</span>{" "}
+          <span className="font-medium text-[hsl(var(--foreground))]">{projectName}</span>{" "}
           — Computation Job Platform
         </p>
         <p>Next.js 15 · React 19 · TanStack Query</p>

@@ -9,7 +9,6 @@ cd apps/web
 npm install
 
 # Configure API URL
-echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
 
 # Start dev server
 npm run dev

@@ -48,7 +48,7 @@ FILES = {
         "class Settings:\n"
         '    project_name: str = "Runbase"\n'
         '    contact_email: str = ""\n'
-        '    accent_color: str = "turquoise"\n'
+        '    accent_color: Accent = "turquoise"\n'
     ),
     # A list of colours that happens to contain the default: left alone.
     "apps/web/lib/accents.ts": 'export const accents = ["turquoise", "violet"];\n',
@@ -154,7 +154,7 @@ def test_contact_email_and_accent_are_set(repo):
     assert "CONTACT_EMAIL=ada@acme.example" in env and "ACCENT_COLOR=violet" in env
     cfg = read(repo, "apps/api/app/core/config.py")
     assert 'contact_email: str = "ada@acme.example"' in cfg
-    assert 'accent_color: str = "violet"' in cfg
+    assert 'accent_color: Accent = "violet"' in cfg
     # Only the defaults change, not every mention of the colour.
     assert read(repo, "apps/web/lib/accents.ts") == FILES["apps/web/lib/accents.ts"]
 

@@ -189,7 +189,7 @@ def edit_settings(path: str, text: str, new: dict) -> str:
             text = re.sub(rf"^{name}=.*$", f"{name}={new[key]}", text, flags=re.M)
     elif path == API_CONFIG:
         for key in ("contact_email", "accent_color"):
-            text = re.sub(rf'^(\s+{key}: str = )"[^"]*"', rf'\g<1>"{new[key]}"', text, flags=re.M)
+            text = re.sub(rf'^(\s+{key}: \w+ = )"[^"]*"', rf'\g<1>"{new[key]}"', text, flags=re.M)
     return text
 
 
