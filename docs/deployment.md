@@ -74,7 +74,7 @@ All configuration is managed through environment variables. Copy `infra/.env.exa
 
 | Variable | Default | Description |
 |---|---|---|
-| `DATABASE_URL` | `postgresql://algocell:algocell@localhost:5432/algocell` | PostgreSQL connection string |
+| `DATABASE_URL` | `postgresql+psycopg://algocell:algocell@localhost:5432/algocell` | PostgreSQL connection string |
 | `APP_NAME` | `AlgoCell API` | Application name |
 | `DEBUG` | `false` | Enable debug mode |
 | `ARTIFACT_STORAGE_ROOT` | `storage_data` | Local directory for artifact files |

@@ -13,11 +13,11 @@ from abc import ABC, abstractmethod
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 from app.core.errors import DomainValidationError
+from app.db.session import create_engine_for
 from app.models.job import Job, JobInput
 from app.models.tool import Tool
 from app.services import artifact_service, log_service
@@ -134,7 +134,7 @@ class BaseRunner(ABC):
            result persistence is skipped to avoid inconsistent state
         10. Collect and register artifacts on success
         """
-        engine = create_engine(db_url, pool_pre_ping=True)
+        engine = create_engine_for(db_url)
         session_factory = sessionmaker(bind=engine)
         db: Session = session_factory()
 

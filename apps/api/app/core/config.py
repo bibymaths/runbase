@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     debug: bool = False
 
     # Database
-    database_url: str = "postgresql://algocell:algocell@localhost:5432/algocell"
+    database_url: str = "postgresql+psycopg://algocell:algocell@localhost:5432/algocell"
 
     # Storage
     artifact_storage_root: str = "storage_data"

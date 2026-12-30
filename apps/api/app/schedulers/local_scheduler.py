@@ -36,9 +36,9 @@ class LocalScheduler(BaseScheduler):
         self._active_futures: dict[str, Future] = {}  # job_id -> Future
         self._lock = threading.Lock()
 
-        from sqlalchemy import create_engine
+        from app.db.session import create_engine_for
 
-        self._engine = create_engine(db_url, pool_pre_ping=True)
+        self._engine = create_engine_for(db_url)
         self._session_factory = sessionmaker(bind=self._engine)
 
     def enqueue(self, job_id: str) -> None:
