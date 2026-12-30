@@ -99,6 +99,16 @@ curl -X POST http://localhost:8000/tools -H "$AUTH" -H 'Content-Type: applicatio
     -d @hello-tool.json
 ```
 
+Or register from the command line: `python -m app.tools register` takes
+`tool.json` files (or folders holding one), creates or updates each tool, and
+prints what changed; `--dry-run` only shows it. The template's five examples,
+in one go:
+
+```bash
+cd apps/api
+uv run python -m app.tools register --all ../../tools/examples
+```
+
 That is `POST /tools`; [Tool integration](tool-integration.md) covers the
 runner types (Python package or submodule, C++ binary or submodule) and the
 examples in `tools/examples/`.
