@@ -41,9 +41,14 @@ def slurm(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "artifact_storage_root", str(tmp_path / "storage"))
     for key in ("partition", "account", "qos", "time", "mem", "cpus_per_task"):
         monkeypatch.setattr(settings, f"slurm_{key}", "")
-    # The adapter submits every pending job: set aside other tests' leftovers.
+    # The adapter submits every pending job and follows every SLURM job: set
+    # aside other tests' leftovers. (Each test's fake starts its ids at 1001,
+    # so earlier tests' jobs would share them; a real cluster's ids are unique.)
     db = _SessionLocal()
     db.query(Job).filter(Job.status == "pending").update({"status": "cancelled"})
+    db.query(Job).filter(Job.scheduler_name == "slurm").update(
+        {"scheduler_name": "slurm-earlier-test"}
+    )
     db.commit()
     db.close()
 
