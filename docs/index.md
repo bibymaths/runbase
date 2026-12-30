@@ -4,7 +4,7 @@
 
 ![The landing page: "Run your tools as tracked jobs", with one job drawn as a step trace from submitted to succeeded](assets/screenshots/landing.png)
 
-Runbase lets you register external tools (Python scripts, PyPI packages, C++ binaries), submit jobs against them through a REST API, and track execution — logs, events, artifacts — from a clean web interface.
+Runbase lets you register external tools (Python, C++, Rust, Java, R or Julia programs, or container images), submit jobs against them through a REST API, and track execution — logs, events, artifacts — from a clean web interface.
 
 ---
 
@@ -12,7 +12,7 @@ Runbase lets you register external tools (Python scripts, PyPI packages, C++ bin
 
 | Capability | Summary |
 |---|---|
-| **Tool registry** | Register Python or C++ programs with input schemas, versioning, and artifact rules |
+| **Tool registry** | Register programs in any language, or container images, with input schemas, versioning, and artifact rules |
 | **Job lifecycle** | Submit → queue → run → succeed/fail with full status tracking |
 | **Pluggable runners** | Execute tools as local processes, PyPI packages, git submodules, or pre-compiled binaries |
 | **Schedulers** | Local thread-pool scheduler; SLURM adapter for HPC clusters |
@@ -60,7 +60,7 @@ packages/
   db/           SQL schema and migration notes
 
 tools/
-  examples/     Example tool integrations (Python, C++)
+  examples/     Example tool integrations (Python, C++, Rust, Java, R, Julia, containers)
 
 infra/
   docker-compose.yml    PostgreSQL via Docker (optional)
@@ -74,13 +74,13 @@ docs/                   This documentation (Zensical)
 ## Core concepts
 
 **Tool**
-:   A registered computation program — Python or C++ — with metadata, input/output schemas, and version history.
+:   A registered computation program, in any language or container image, with metadata, input/output schemas, and version history.
 
 **Job**
 :   A single execution of a tool. Tracks status, logs, lifecycle events, and output artifacts.
 
 **Runner**
-:   A backend that prepares and executes a tool. Four built-in types: local process, PyPI package, git submodule, C++ binary.
+:   A backend that prepares and executes a tool: a Python package or environment, a C++ or Rust build, any program, a jar, an R or Julia project, or a container image. See [Tool integration](tool-integration.md).
 
 **Scheduler**
 :   Dispatches jobs to runners. Ships with a local thread-pool scheduler and a SLURM scheduler (`sbatch`, `squeue`, `sacct`, `scancel`).

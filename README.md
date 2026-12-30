@@ -32,7 +32,7 @@ packages/
   db/         SQL schema and migration notes
 
 tools/
-  examples/   Example tool integrations (Python, C++)
+  examples/   Example tool integrations (Python, C++, Rust, Java, R, Julia, containers)
 
 infra/
   docker-compose.yml   PostgreSQL via Docker (optional)
@@ -77,9 +77,9 @@ python -m app.workers
 
 | Concept | Description |
 |---|---|
-| **Tool** | A registered computation program (Python or C++) with metadata, input/output schemas, and version history |
+| **Tool** | A registered computation program, in any language or container image, with metadata, input/output schemas, and version history |
 | **Job** | A single execution of a tool with tracked status, logs, events, and output artifacts |
-| **Runner** | A backend that executes a tool (local process, PyPI package, git submodule, C++ binary) |
+| **Runner** | A backend that executes a tool: a Python package or environment, a C++ or Rust build, any program, a jar, an R or Julia project, a container image |
 | **Scheduler** | Dispatches jobs to runners (local in-process queue or SLURM adapter) |
 | **Artifact** | An output file produced by a job, stored with metadata and downloadable via the API |
 
@@ -97,7 +97,7 @@ python -m app.workers
                          PostgreSQL       Local storage     Tool processes
 ```
 
-**Runners** execute tool processes in isolated working directories with sanitized environments and resource limits. Four built-in runners cover Python (submodule, PyPI) and C++ (submodule, binary) tools.
+**Runners** execute tool processes in isolated working directories with sanitized environments and resource limits. Built-in runners cover Python (PyPI, submodule, pixi or uv environments), C++ (built or prebuilt), Rust (cargo), Java and other JVM languages (a jar, or Maven or Gradle), R (renv), Julia (a project and its manifest), any program (`executable`), and Apptainer, Podman or Docker images. Each job records what pinned its software: a lock file's hash, a jar's or binary's, an image's digest.
 
 **Schedulers** dispatch jobs to runners. The local scheduler uses a thread pool; the SLURM scheduler submits jobs to a cluster with `sbatch` and polls `squeue` and `sacct`.
 
