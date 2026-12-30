@@ -30,7 +30,7 @@ from typing import Any
 from app.core.config import REPO_DIR
 from app.models.job import JobInput
 from app.models.tool import Tool
-from app.runners.command import CommandRenderError, render_command_template
+from app.runners.command import CommandRenderError, inputs_as_options, render_command_template
 from app.runners.local_runner import LocalRunner
 
 
@@ -92,22 +92,7 @@ class EnvScriptRunner(LocalRunner):
     def environment_info(self, tool: Tool) -> dict[str, Any] | None:
         return self.environment(tool)
 
-    @staticmethod
-    def _options(inputs: dict[str, Any]) -> list[str]:
-        """Inputs as command-line options: --name value (a list repeats it)."""
-        args: list[str] = []
-        for name, value in inputs.items():
-            option = f"--{name}"
-            if value is None or value is False:
-                continue
-            if value is True:
-                args.append(option)
-            elif isinstance(value, list):
-                for item in value:
-                    args += [option, str(item)]
-            else:
-                args += [option, str(value)]
-        return args
+    _options = staticmethod(inputs_as_options)
 
     def render_command(
         self, tool: Tool, job_input: JobInput | None, workdir: Path | None = None

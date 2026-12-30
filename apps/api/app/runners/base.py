@@ -168,8 +168,20 @@ class BaseRunner(ABC):
                 )
                 return
 
-            # Prepare workdir
-            workdir = self.prepare_workdir(job, tool)
+            # Prepare workdir. A tool that cannot be set up (a missing program,
+            # a failed build or install) fails the job with the reason.
+            try:
+                workdir = self.prepare_workdir(job, tool)
+            except Exception as exc:
+                reason = (
+                    str(exc)
+                    if isinstance(exc, CommandRenderError)
+                    else f"Could not set up the tool: {type(exc).__name__}: {exc}"
+                )
+                logger.warning("Job %s: %s", job.public_id, reason)
+                transition_status(db, job.id, "failed", exit_code=-1, failure_reason=reason)
+                record_result(db, job.id, success=False, summary={"reason": "setup_failed"})
+                return
             job.working_directory = str(workdir)
             db.commit()
 

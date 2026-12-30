@@ -1,6 +1,6 @@
 # Tool Integration
 
-Runbase supports five types of tool integration, covering Python and C++ runtimes with different installation strategies.
+Runbase runs tools in any language. `runtime_type` is a label for the tool's language (`python`, `cpp`, `rust`, `go`, `java`, `r`, `julia`, `shell`, ...: lower case, up to 20 characters); the install mode chooses how it runs. Python and C++ have runners of their own, and the `executable` mode runs a program in any language.
 
 ---
 
@@ -13,9 +13,26 @@ Runbase supports five types of tool integration, covering Python and C++ runtime
 | `cpp` | `submodule` | `CppSubmoduleRunner` | C++ tool built from source via git submodule |
 | `cpp` | `binary` | `CppBinaryRunner` | Pre-compiled C++ binary |
 | `python` | `env-script` | `EnvScriptRunner` | A script run inside a pixi or uv project's environment |
+| any | `executable` | `ExecutableRunner` | A program in any language: Rust, Go, Fortran, C, a script with a shebang |
 
 The worker picks the runner from this table for each job; see
 [Execution backend](execution-backend.md#runner-registry).
+
+## A program in any language (`executable`)
+
+For a compiled program (Rust, Go, Fortran, C, ...) or a script with a shebang,
+set `runtime_type` to its language and `install_mode` to `executable`:
+
+| Field | Meaning |
+|---|---|
+| `executable_path` | a path (absolute, or relative to the repository root) or a name on the worker's `PATH` |
+| `default_command_template` | optional: the command, with `${executable}`, `${name}` inputs and `${workdir}` |
+
+Without a template, the job's inputs become options after the program
+(`--name value`; `true` is a bare flag; a list repeats the option). A program
+that is missing or not executable fails the job with that reason, as does any
+runner's failed set-up (a failed install or build). See
+`tools/examples/executable/`.
 
 ## Scripts in a pixi or uv environment (`env-script`)
 

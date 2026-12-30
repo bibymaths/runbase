@@ -18,9 +18,8 @@ class Tool(Base):
     __table_args__ = (
         # A plain index next to the unique constraint, as in the migration.
         Index("ix_tools_slug", "slug"),
-        CheckConstraint("runtime_type IN ('python', 'cpp')", name="ck_tools_runtime_type"),
         CheckConstraint(
-            "install_mode IN ('submodule', 'pypi', 'binary', 'env-script')",
+            "install_mode IN ('submodule', 'pypi', 'binary', 'env-script', 'executable')",
             name="ck_tools_install_mode",
         ),
     )

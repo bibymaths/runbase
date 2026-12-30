@@ -63,3 +63,21 @@ def render_command_template(
         )
 
     return shlex.split(rendered)
+
+
+def inputs_as_options(inputs: dict) -> list[str]:
+    """A job's inputs as command-line options: ``--name value``; ``True`` is a bare
+    flag; ``False`` and ``None`` are left out; a list repeats the option."""
+    args: list[str] = []
+    for name, value in inputs.items():
+        option = f"--{name}"
+        if value is None or value is False:
+            continue
+        if value is True:
+            args.append(option)
+        elif isinstance(value, list):
+            for item in value:
+                args += [option, str(item)]
+        else:
+            args += [option, str(value)]
+    return args

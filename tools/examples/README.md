@@ -1,6 +1,6 @@
 # Tool Integration Templates
 
-This directory contains **five canonical integration templates**, one for each
+This directory contains **six canonical integration templates**, one for each
 combination of runtime type and install mode that Runbase supports.
 
 | Directory | Runtime | Install mode | Runner class |
@@ -10,6 +10,7 @@ combination of runtime type and install mode that Runbase supports.
 | `cpp-submodule/` | `cpp` | `submodule` | `CppSubmoduleRunner` |
 | `cpp-binary/` | `cpp` | `binary` | `CppBinaryRunner` |
 | `python-env-script/` | `python` | `env-script` | `EnvScriptRunner` |
+| `executable/` | any (`shell` here) | `executable` | `ExecutableRunner` |
 
 `after-job-hook/` is not a tool but an after-job hook: it writes a JSON
 manifest of a finished job's outputs (see its README).

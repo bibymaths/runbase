@@ -5,8 +5,8 @@ export interface Tool {
   slug: string;
   name: string;
   description: string | null;
-  runtime_type: 'python' | 'cpp';
-  install_mode: 'submodule' | 'pypi' | 'binary' | 'env-script';
+  runtime_type: string; // python, cpp, rust, go, java, r, julia, ...
+  install_mode: 'submodule' | 'pypi' | 'binary' | 'env-script' | 'executable' | string;
   version: string | null;
   input_schema_json: Record<string, unknown> | null;
   is_active: boolean;

@@ -14,6 +14,9 @@ class JobStatus(StrEnum):
 
 
 class RuntimeType(StrEnum):
+    """The languages with runners of their own. runtime_type itself is a free
+    lower-case label (rust, go, java, r, julia, ...): see ToolCreate."""
+
     python = "python"
     cpp = "cpp"
 
@@ -24,6 +27,8 @@ class InstallMode(StrEnum):
     binary = "binary"
     # A script run inside a pixi or uv project's environment (EnvScriptRunner).
     env_script = "env-script"
+    # A program in any language: a path, or a name on PATH (ExecutableRunner).
+    executable = "executable"
 
 
 class EventLevel(StrEnum):
