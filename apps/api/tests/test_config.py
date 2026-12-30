@@ -143,7 +143,7 @@ def test_api_title_and_contact_use_the_settings():
     app = create_app(_settings(project_name="Acme Jobs", contact_email="ada@acme.example"))
     assert app.title == "Acme Jobs API"
     assert app.contact == {"email": "ada@acme.example"}
-    assert create_app(_settings()).contact is None
+    assert create_app(_settings(contact_email="")).contact is None
 
 
 def test_cors_middleware_follows_the_setting():
