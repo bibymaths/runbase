@@ -33,11 +33,12 @@ export DATABASE_URL=postgresql+psycopg://runbase_db:runbase_db@localhost:5432/ru
 ```
 
 With Docker, `infra/docker-compose.yml` starts a PostgreSQL 16 server with
-that user, password and database:
+that user, password and database (the rest of the stack is optional, see
+[Docker Compose](#docker-compose)):
 
 ```bash
 cd infra
-docker compose up -d
+docker compose up -d db
 ```
 
 Name the driver in the URL: `postgresql+psycopg://` (psycopg 3, the
@@ -188,28 +189,40 @@ See `packages/db/migrations-notes.md` for how to change the schema.
 
 ## Docker Compose
 
-The `infra/docker-compose.yml` file provides PostgreSQL:
+Docker is optional. `infra/docker-compose.yml` runs the whole stack in
+containers:
 
-```yaml
-services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: runbase_db
-      POSTGRES_PASSWORD: runbase_db
-      POSTGRES_DB: runbase_db
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+| Service | What | Port |
+|---|---|---|
+| `db` | PostgreSQL 16 (`runbase_db`) | 5432 |
+| `api` | the API (`apps/api/Dockerfile`); migrates the database when it starts | 8000 |
+| `worker` | the same image, running `python -m app.workers` | – |
+| `web` | the web app, built for production (`apps/web/Dockerfile`) | 3000 |
 
-volumes:
-  postgres_data:
+```bash
+cp infra/.env.example infra/.env          # set ADMIN_USERNAME, ADMIN_PASSWORD, JWT_SECRET
+cd infra
+docker compose up --build -d              # http://localhost:3000
+docker compose exec api python -m app.tools register --all /tools/examples
+docker compose logs -f worker
 ```
 
-The container starts an empty database; the API's migrations create the
-tables on first start.
+- **Settings** come from `infra/.env`. Compose sets `DATABASE_URL` (the `db`
+  service) and `ARTIFACT_STORAGE_ROOT` (`/data/storage`) itself.
+- **Storage:** the API and the worker share the `storage` volume, which holds
+  the jobs' working folders and local artifacts.
+- **Tools:** `../tools` is mounted at `/tools`. A relative `source_reference`
+  such as `tools/examples/python-env-script` resolves there. The mount is
+  writable, because uv and pixi keep a project's environment in its folder.
+  The image has `uv`; for pixi tools, extend the image.
+- **The web app's public values** (`NEXT_PUBLIC_API_URL`, `PROJECT_NAME`,
+  `ACCENT_COLOR`) are fixed when the image is built: rebuild after changing
+  them.
+- **Only PostgreSQL**, for development without Docker otherwise:
+  `docker compose up -d db`.
+
+The API and worker run as a non-root user. CI builds both images and checks
+the Compose file on every push.
 
 ---
 
@@ -218,7 +231,7 @@ tables on first start.
 ### API deployment
 
 - Run with Gunicorn + Uvicorn workers: `gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker`
-- Set `DEBUG=false`
+- Set `ENVIRONMENT=production`: the API then refuses to start while a required setting is missing
 - SQLite suits one machine with one API process and one worker; for several API processes or hosts, use PostgreSQL (e.g. a managed instance such as AWS RDS or Cloud SQL)
 - Configure `CORS_ORIGINS` to match your frontend domain
 - Mount a persistent volume for `ARTIFACT_STORAGE_ROOT`, or keep artifacts in S3 (`STORAGE_BACKEND=s3`)

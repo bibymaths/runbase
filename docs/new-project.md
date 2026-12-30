@@ -144,8 +144,9 @@ setting is missing, and names it.
   workers), one worker (`python -m app.workers`) and the built web app
   (`npm run build && npm run start`) as services, on SQLite for one machine or
   on PostgreSQL.
-- **With Docker:** `cd infra && docker compose up -d` starts a PostgreSQL
-  server; point `DATABASE_URL` at it
-  (`postgresql+psycopg://runbase_db:runbase_db@localhost:5432/runbase_db`).
+- **With Docker:** `cd infra && docker compose up --build -d` runs
+  PostgreSQL, the API, a worker and the web app; `docker compose up -d db`
+  runs only PostgreSQL, for the processes above
+  (`DATABASE_URL=postgresql+psycopg://runbase_db:runbase_db@localhost:5432/runbase_db`).
 
 [Deployment](deployment.md) covers both, and the production checklist.

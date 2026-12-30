@@ -117,6 +117,15 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  docker:
+    # The images build and the Compose file is valid; Docker stays optional.
+    name: Docker – images and compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f infra/docker-compose.yml config --quiet
+      - run: docker compose -f infra/docker-compose.yml build
+
   docs:
     name: Docs – zensical --strict
     runs-on: ubuntu-latest

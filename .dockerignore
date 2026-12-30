@@ -1,0 +1,16 @@
+node_modules
+**/node_modules
+**/.next
+.venv
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+.git
+.idea
+site
+apps/api/data
+apps/api/storage_data
+storage_data
+**/.env
+**/.env.local
