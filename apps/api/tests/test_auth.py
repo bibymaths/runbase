@@ -255,7 +255,7 @@ def test_submitted_jobs_belong_to_their_user(anon, make_user, db):
 
 def test_admin_reads_need_the_admin_role(anon, make_user):
     headers = _headers(anon, make_user())
-    for path in ("/admin/stats", "/admin/settings", "/admin/users"):
+    for path in ("/admin/stats", "/admin/settings", "/admin/users", "/admin/audit-logs"):
         assert anon.get(path, headers=headers).status_code == 403, path
 
 

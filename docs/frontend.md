@@ -8,9 +8,9 @@ The Runbase frontend is a Next.js 16 application (React 19) using the App Router
 
 | Library | Version | Purpose |
 |---|---|---|
-| Next.js | 15.2.9 | React framework with App Router |
-| React | 19.1.0 | UI library |
-| TypeScript | 5.4.5 | Type safety |
+| Next.js | 16.5.3 | React framework with App Router |
+| React | 19.3.1 | UI library |
+| TypeScript | 6.0 | Type safety |
 | Tailwind CSS | 3.x | Utility-first styling |
 | @tanstack/react-query | 5.40.0 | Server state management |
 | @tanstack/react-table | 8.17.3 | Headless table primitives |
@@ -66,6 +66,28 @@ Authentication form (stub).
 ### `/admin` — Admin panel
 
 Queue depth, system health, failed job management, and requeue actions.
+
+
+The admin pages share one frame (`components/admin/admin-shell.tsx`): a tab
+bar, and the page only for admins; anyone else sees who they are logged in
+as and that the page is for admins.
+
+### `/admin/tools` — Tools
+
+Register a tool by pasting its `tool.json` (`POST /tools`), and edit what
+`PATCH /tools/{slug}` changes: name, version, description, command template
+and input schema. Deactivate or reactivate a tool.
+
+### `/admin/users` — Users
+
+`AUTH_MODE=jwt` only: create a user (email, a password of 12+ characters, a
+role), change a role, deactivate or reactivate. Admins cannot demote or
+deactivate themselves here.
+
+### `/admin/audit` — Audit log
+
+Every write, newest first (`GET /admin/audit-logs`), filtered by action or
+user, 50 a page.
 
 ### `/settings` — User settings
 

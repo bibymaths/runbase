@@ -24,6 +24,9 @@ The app will be at <http://localhost:3000>.
 | `/settings` | Theme and preferences |
 | `/login` | Sign-in page |
 | `/admin` | System health and operations |
+| `/admin/tools` | Register and edit tools |
+| `/admin/users` | Users and roles (`AUTH_MODE=jwt`) |
+| `/admin/audit` | The audit log |
 
 ## Stack
 

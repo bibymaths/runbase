@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -20,6 +21,8 @@ def record(
 ) -> AuditLog:
     """Add and commit one audit row for a write by ``user``."""
     row = AuditLog(
+        # Set here, to the microsecond: rows written in one second keep their order.
+        created_at=datetime.now(UTC),
         user_email=user.email,
         user_role=user.role,
         action=action,

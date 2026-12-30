@@ -110,4 +110,12 @@ export const api = {
   logout: () => fetchApi<unknown>('/auth/logout', { method: 'POST' }),
   getMe: () => fetchApi<unknown>('/auth/me'),
   getHealth: () => fetchApi<unknown>('/health'),
+  // Admin: tools, users and the audit log.
+  getAllTools: () => fetchApi<unknown>('/tools?active_only=false&per_page=100'),
+  createTool: (data: Record<string, unknown>) => fetchApi<unknown>('/tools', { method: 'POST', body: JSON.stringify(data) }),
+  updateTool: (slug: string, data: Record<string, unknown>) => fetchApi<unknown>(`/tools/${slug}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  listUsers: () => fetchApi<unknown>('/admin/users'),
+  createUser: (data: { email: string; password: string; role: string; display_name?: string }) => fetchApi<unknown>('/admin/users', { method: 'POST', body: JSON.stringify(data) }),
+  updateUser: (id: string, data: Record<string, unknown>) => fetchApi<unknown>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  getAuditLogs: (params?: Record<string, string>) => { const qs = params ? new URLSearchParams(params).toString() : ''; return fetchApi<unknown>(`/admin/audit-logs${qs ? '?' + qs : ''}`); },
 };

@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { AdminShell } from "@/components/admin/admin-shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { toast } from "sonner";
@@ -91,14 +92,9 @@ export default function AdminPage() {
   const failed = failedJobs as PageResponse<Job> | undefined;
 
   return (
+    <AdminShell title="Admin">
     <div className="space-y-10">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-widest text-accent-500">
-            Operations
-          </p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight">Admin</h1>
-        </div>
+      <div className="flex items-center justify-end">
         <button
           type="button"
           onClick={() => { refetchHealth(); qc.invalidateQueries({ queryKey: ["queue-depth"] }); }}
@@ -221,5 +217,6 @@ export default function AdminPage() {
         )}
       </section>
     </div>
+    </AdminShell>
   );
 }

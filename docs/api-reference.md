@@ -50,6 +50,11 @@ PATCH /admin/users/{user_id}    — any of display_name, role, is_active, passwo
 
 In `single-user` and `none` mode they answer `409`: there are no accounts.
 
+### `GET /admin/audit-logs` (admin)
+
+Every write, newest first, as a page (`items`, `meta`). Filters: `action`,
+`user_email`, `entity_type`, `entity_id`; `page` and `per_page` (up to 500).
+
 ---
 
 ## Health

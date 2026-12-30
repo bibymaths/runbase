@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+import math
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -10,11 +12,13 @@ from app import auth
 from app.api.deps import Principal, require_admin
 from app.core.config import settings
 from app.db.session import get_db
+from app.models.audit import AuditLog
 from app.models.job import Job
 from app.models.settings import AppSetting
 from app.models.user import User
 from app.repositories.settings_repo import SettingsRepository
-from app.schemas.common import SuccessResponse
+from app.schemas.audit import AuditLogRead
+from app.schemas.common import Page, PageMeta, SuccessResponse
 from app.schemas.settings import AppSettingRead, AppSettingUpsert
 from app.schemas.user import UserCreate, UserRead, UserUpdate
 from app.services import audit_service
@@ -229,3 +233,48 @@ def update_user(
     audit_service.record(db, user, "user.update", "user", user_id, {"fields": fields})
     db.refresh(target)
     return UserRead.model_validate(target)
+
+
+# ── Audit log ───────────────────────────────────────────────────────────────
+
+
+@router.get(
+    "/audit-logs",
+    response_model=Page[AuditLogRead],
+    summary="Read the audit log",
+    description="Every write made through the API, newest first.",
+)
+def list_audit_logs(
+    action: str | None = Query(None, description="e.g. job.submit"),
+    user_email: str | None = Query(None),
+    entity_type: str | None = Query(None, description="e.g. tool, job, user"),
+    entity_id: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> Page[AuditLogRead]:
+    query = db.query(AuditLog)
+    for column, value in (
+        (AuditLog.action, action),
+        (AuditLog.user_email, user_email),
+        (AuditLog.entity_type, entity_type),
+        (AuditLog.entity_id, entity_id),
+    ):
+        if value is not None:
+            query = query.filter(column == value)
+    total = query.count()
+    rows = (
+        query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+        .all()
+    )
+    return Page[AuditLogRead](
+        items=[AuditLogRead.model_validate(r) for r in rows],
+        meta=PageMeta(
+            page=page,
+            per_page=per_page,
+            total=total,
+            total_pages=max(1, math.ceil(total / per_page)),
+        ),
+    )
