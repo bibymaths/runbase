@@ -1,76 +1,66 @@
-# Database Migration Notes — AlgoCell
+# Database schema and migrations
 
-## Current state
+## One source: the Alembic migrations
 
-Schema is defined in `packages/db/schema.sql` (PostgreSQL DDL) and mirrored by
-SQLAlchemy 2.x models in `apps/api/app/models/`.
+The schema is defined by the Alembic migrations in
+`apps/api/alembic/versions/`. The SQLAlchemy models in `apps/api/app/models/`
+describe the same schema, and a test checks that they agree
+(`apps/api/tests/test_migrations.py`, on SQLite and, in CI, PostgreSQL).
 
-Alembic is fully configured under `apps/api/alembic/` with a baseline migration
-(`0001_baseline`) that creates all tables from scratch.
-
-## How to apply the schema
-
-### Option A — via Docker init script
+`packages/db/schema.sql` is **generated** from the migrations, for reading and
+review only. Do not edit it, and do not build databases from it:
 
 ```bash
-cd infra
-docker compose up -d   # schema.sql is mounted as an init script
+python apps/api/scripts/dump_schema.py          # regenerate after a migration
+python apps/api/scripts/dump_schema.py --check  # what CI runs
 ```
 
-### Option B — via Alembic migrations (preferred for ongoing changes)
+## Building or updating a database
 
-```bash
-cd apps/api
-alembic upgrade head
-```
-
-To generate a new migration after changing ORM models:
+The API migrates `DATABASE_URL` to the latest revision when it starts
+(`AUTO_MIGRATE=true`, the default). To do it by hand, for example before
+starting the worker on a fresh database:
 
 ```bash
 cd apps/api
-alembic revision --autogenerate -m "describe your change"
-alembic upgrade head
+uv run python -m app.db.migrate                 # upgrade to head
+uv run python -m app.db.migrate downgrade -1    # any other alembic command
 ```
 
-### Option C — raw SQL
+## Changing the schema
 
-```bash
-psql -U algocell -d algocell -f packages/db/schema.sql
-```
+1. Change the models in `apps/api/app/models/`.
+2. Write a migration: `uv run alembic revision --autogenerate -m "what changed"`,
+   then read and fix what it generated (autogenerate misses CHECK constraints).
+3. Regenerate `schema.sql` with `python apps/api/scripts/dump_schema.py`.
+4. Run the tests: `test_upgrade_head_matches_models` fails if the models and
+   the migrations disagree.
 
-## Notes on extensions
+## Types on both backends
 
-- `uuid-ossp` is required for `uuid_generate_v4()` (PostgreSQL only; SQLite tests
-  use Python-generated UUIDs).
-- `pg_trgm` is available for future full-text / trigram search indexes.
+`apps/api/app/db/types.py` holds the column types that behave the same on
+SQLite and PostgreSQL:
 
-## Design decisions
+| Type | PostgreSQL | SQLite |
+|---|---|---|
+| `UTCDateTime` | `TIMESTAMP WITH TIME ZONE` | `DATETIME`, stored as UTC |
+| `JSONB` | `JSONB` | `JSON` |
 
-- UUIDs throughout for safe distributed ID generation.
-- `jobs` use a 12-char `public_id` for URL-friendly references.
-- SQLAlchemy ORM models use `String(36)` for UUID columns and `JSON` (not
-  `JSONB`) to remain compatible with the SQLite engine used in unit tests.
-- In the canonical PostgreSQL DDL (`packages/db/schema.sql`), all timestamps
-  use `TIMESTAMPTZ` for timezone safety; the Alembic migration resolves this
-  to a generic `DateTime` on SQLite (used in tests), which is acceptable.
-- JSON columns use `JSONB` in `schema.sql` and in the Alembic migration
-  (with a `with_variant(sa.JSON(), "sqlite")` fallback so tests continue to
-  work).  The ORM models keep `JSON` for SQLite compatibility; when running
-  against PostgreSQL the column is JSONB via the migration.  In production
-  PostgreSQL, JSONB provides binary storage, deduplication, indexing, and
-  faster operator support compared to plain JSON — this benefit is fully
-  realised at the database level regardless of the `JSON` ORM type used for
-  Python-side mapping.
-- `schema.sql` is the authoritative source of truth for the production schema.
-  The Alembic migration (`0001_baseline`) is kept in sync with it.  Where the
-  ORM types differ from the SQL DDL (e.g. `String` vs `TIMESTAMPTZ`) this is
-  intentional to keep unit-test portability.
-- CHECK constraints (enforcing valid enum values at the database level) are
-  present in both `schema.sql` and the Alembic baseline migration, covering:
-  `users.role`, `tools.runtime_type`, `tools.install_mode`, `jobs.status`,
-  `job_events.level`, `job_logs.stream_type`, `user_preferences.theme`.
-  Application-layer validation (via central enums in `app/core/enums.py`)
-  provides an additional enforcement layer independent of the DB dialect.
-- Central enums live in `app/core/enums.py` and are shared across models,
-  schemas, and services.
+Timestamps are always read back as aware UTC datetimes, and the API sends
+them as ISO 8601 with the zone. Ids are `VARCHAR(36)` UUID strings made in
+Python, so neither backend needs an extension.
 
+CHECK constraints enforce the enum values at the database level, matching
+`app/core/enums.py`: `users.role`, `tools.runtime_type`, `tools.install_mode`,
+`jobs.status`, `job_events.level`, `job_logs.stream_type`,
+`user_preferences.theme`. A new enum value needs a migration that changes the
+constraint.
+
+## Databases built from the old schema.sql
+
+Before this change, `infra/docker-compose.yml` loaded a hand-written
+`schema.sql` into PostgreSQL. That schema used native `UUID` columns and the
+`uuid-ossp` and `pg_trgm` extensions, and had no `alembic_version` table, so
+it cannot be adopted with `alembic stamp`. Back up any data you need, drop the
+database (or the Docker volume: `docker compose down -v`), and let the
+migrations build it again.

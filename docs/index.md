@@ -22,25 +22,21 @@ AlgoCell lets you register external tools (Python scripts, PyPI packages, C++ bi
 
 ## Quick start
 
-### 1. Start PostgreSQL
+No Docker needed: the default database is a SQLite file
+(`apps/api/data/app.db`). See [deployment](deployment.md) for PostgreSQL.
 
-```bash
-cd infra
-docker compose up -d
-```
-
-### 2. Start the API
+### 1. Start the API
 
 ```bash
 cd apps/api
-uv venv && uv pip install -e ".[dev]"
-cp ../../infra/.env.example .env
-uvicorn app.main:app --reload --port 8000
+uv sync --extra dev
+uv run python -m app.db.migrate   # the API also migrates at start-up
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
 API docs: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-### 3. Start the frontend
+### 2. Start the frontend
 
 ```bash
 cd apps/web
@@ -67,7 +63,7 @@ tools/
   examples/     Example tool integrations (Python, C++)
 
 infra/
-  docker-compose.yml    PostgreSQL via Docker
+  docker-compose.yml    PostgreSQL via Docker (optional)
   .env.example          Environment template
 
 docs/                   This documentation (MkDocs Material)

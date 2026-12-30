@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,12 +17,14 @@ class JobRead(BaseModel):
     tool_id: str
     tool_version_id: str | None = None
     status: str = Field("pending", description="Current lifecycle status.")
-    submit_source: str | None = Field(None, description="How the job was submitted: 'api', 'retry', 'cli'.")
-    created_at: str | None = None
-    queued_at: str | None = None
-    started_at: str | None = None
-    finished_at: str | None = None
-    cancelled_at: str | None = None
+    submit_source: str | None = Field(
+        None, description="How the job was submitted: 'api', 'retry', 'cli'."
+    )
+    created_at: datetime | None = None
+    queued_at: datetime | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    cancelled_at: datetime | None = None
     timeout_seconds: int | None = None
     retry_count: int = 0
     working_directory: str | None = None
@@ -40,8 +43,8 @@ class JobSummary(BaseModel):
     tool_id: str
     status: str
     submit_source: str | None = None
-    created_at: str | None = None
-    finished_at: str | None = None
+    created_at: datetime | None = None
+    finished_at: datetime | None = None
 
 
 class JobCreate(BaseModel):
@@ -59,10 +62,18 @@ class JobCreate(BaseModel):
     )
 
     tool_slug: str = Field(..., description="Slug of the tool to run.")
-    tool_version_id: str | None = Field(None, description="Pin to a specific tool version (optional).")
-    input_json: dict[str, Any] | None = Field(None, description="Freeform input parameters for the tool.")
-    submit_source: str | None = Field("api", description="Caller identifier: 'api', 'cli', 'scheduler'.")
-    timeout_seconds: int | None = Field(None, ge=1, le=86400, description="Hard wall-clock timeout in seconds.")
+    tool_version_id: str | None = Field(
+        None, description="Pin to a specific tool version (optional)."
+    )
+    input_json: dict[str, Any] | None = Field(
+        None, description="Freeform input parameters for the tool."
+    )
+    submit_source: str | None = Field(
+        "api", description="Caller identifier: 'api', 'cli', 'scheduler'."
+    )
+    timeout_seconds: int | None = Field(
+        None, ge=1, le=86400, description="Hard wall-clock timeout in seconds."
+    )
 
 
 class JobCancel(BaseModel):
@@ -77,10 +88,12 @@ class JobEventRead(BaseModel):
     id: str
     job_id: str
     level: str = Field(..., description="Severity: 'debug', 'info', 'warn', 'error'.")
-    event_type: str | None = Field(None, description="Dot-separated event identifier, e.g. 'job.submitted'.")
+    event_type: str | None = Field(
+        None, description="Dot-separated event identifier, e.g. 'job.submitted'."
+    )
     message: str | None = None
     payload_json: dict[str, Any] | None = None
-    created_at: str | None = None
+    created_at: datetime | None = None
 
 
 class JobLogRead(BaseModel):
@@ -91,7 +104,7 @@ class JobLogRead(BaseModel):
     stream_type: str = Field(..., description="Log stream: 'stdout', 'stderr', or 'system'.")
     chunk_index: int = Field(..., description="Zero-based ordered chunk index.")
     content: str | None = None
-    created_at: str | None = None
+    created_at: datetime | None = None
 
 
 class JobResultRead(BaseModel):
@@ -100,11 +113,13 @@ class JobResultRead(BaseModel):
     id: str
     job_id: str
     summary_json: dict[str, Any] | None = Field(None, description="High-level outcome summary.")
-    metrics_json: dict[str, Any] | None = Field(None, description="Quantitative metrics (e.g. bitscore).")
+    metrics_json: dict[str, Any] | None = Field(
+        None, description="Quantitative metrics (e.g. bitscore)."
+    )
     result_json: dict[str, Any] | None = Field(None, description="Full structured result payload.")
     completed_successfully: bool | None = None
-    created_at: str | None = None
-    updated_at: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class JobInputRead(BaseModel):
@@ -115,7 +130,7 @@ class JobInputRead(BaseModel):
     input_json: dict[str, Any] | None = None
     normalized_cli_args_json: dict[str, Any] | None = None
     uploaded_input_manifest_json: dict[str, Any] | None = None
-    created_at: str | None = None
+    created_at: datetime | None = None
 
 
 # Allowed status values for filtering

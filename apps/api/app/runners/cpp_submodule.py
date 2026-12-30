@@ -113,13 +113,9 @@ class CppSubmoduleRunner(BaseRunner):
         """
         problems: list[str] = []
         if not tool.source_reference:
-            problems.append(
-                "source_reference is required for cpp/submodule tools"
-            )
+            problems.append("source_reference is required for cpp/submodule tools")
         if not tool.executable_path:
-            problems.append(
-                "executable_path is required for cpp/submodule tools"
-            )
+            problems.append("executable_path is required for cpp/submodule tools")
         return problems
 
     @staticmethod
@@ -130,9 +126,7 @@ class CppSubmoduleRunner(BaseRunner):
 
         src = Path(tool.source_reference)
         if not src.is_dir():
-            raise FileNotFoundError(
-                f"Source directory does not exist: {src}"
-            )
+            raise FileNotFoundError(f"Source directory does not exist: {src}")
 
         build_dir = src / "build"
         build_dir.mkdir(parents=True, exist_ok=True)

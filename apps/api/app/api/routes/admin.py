@@ -55,11 +55,7 @@ def failed_jobs(db: Session = Depends(get_db)) -> dict:
 )
 def stats(db: Session = Depends(get_db)) -> dict:
     """Return total and per-status job counts."""
-    rows = (
-        db.query(Job.status, func.count(Job.id).label("count"))
-        .group_by(Job.status)
-        .all()
-    )
+    rows = db.query(Job.status, func.count(Job.id).label("count")).group_by(Job.status).all()
     by_status = {row.status: row.count for row in rows}
     total = sum(by_status.values())
     return {"total": total, "by_status": by_status}
@@ -113,6 +109,7 @@ def get_setting(
     setting = repo.get_setting(key)
     if setting is None:
         from fastapi import HTTPException
+
         raise HTTPException(status_code=404, detail=f"Setting '{key}' not found.")
     return AppSettingRead.model_validate(setting)
 
@@ -149,6 +146,7 @@ def delete_setting(
     setting = db.query(AppSetting).filter(AppSetting.key == key).first()
     if setting is None:
         from fastapi import HTTPException
+
         raise HTTPException(status_code=404, detail=f"Setting '{key}' not found.")
     db.delete(setting)
     db.commit()

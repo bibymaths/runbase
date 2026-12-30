@@ -277,9 +277,7 @@ async def stream_job_logs(
                 return
 
             for s in streams_to_poll:
-                chunks = log_service.get_logs(
-                    db, job_id, stream_type=s, after_chunk=last_chunks[s]
-                )
+                chunks = log_service.get_logs(db, job_id, stream_type=s, after_chunk=last_chunks[s])
                 for chunk in chunks:
                     payload = JobLogRead.model_validate(chunk).model_dump_json()
                     yield f"data: {payload}\n\n"
@@ -307,10 +305,5 @@ async def stream_job_logs(
 def get_job_events(public_id: str, db: Session = Depends(get_db)) -> list[JobEventRead]:
     """Return the ordered lifecycle event log for a job."""
     job = _get_job_or_404(public_id, db)
-    rows = (
-        db.query(JobEvent)
-        .filter(JobEvent.job_id == job.id)
-        .order_by(JobEvent.created_at)
-        .all()
-    )
+    rows = db.query(JobEvent).filter(JobEvent.job_id == job.id).order_by(JobEvent.created_at).all()
     return [JobEventRead.model_validate(r) for r in rows]

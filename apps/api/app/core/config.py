@@ -8,8 +8,15 @@ class Settings(BaseSettings):
     app_name: str = "AlgoCell API"
     debug: bool = False
 
-    # Database
-    database_url: str = "postgresql://algocell:algocell@localhost:5432/algocell"
+    # Database (SQLAlchemy URL).
+    #   SQLite (default, no server needed): sqlite:///./data/app.db
+    #   PostgreSQL (install the "postgres" extra):
+    #     postgresql+psycopg://user:password@host:5432/dbname
+    # A relative SQLite path is resolved from the working directory.
+    database_url: str = "sqlite:///./data/app.db"
+    # Run the Alembic migrations when the API starts.  Turn off when they are
+    # applied separately (python -m app.db.migrate).
+    auto_migrate: bool = True
 
     # Storage
     artifact_storage_root: str = "storage_data"

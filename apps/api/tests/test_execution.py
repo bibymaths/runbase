@@ -16,6 +16,7 @@ from app.services import artifact_service, job_service, log_service, tool_servic
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
 
+
 def _make_tool(db: Session, slug: str, **kwargs) -> Tool:
     """Create a tool via the service for use in tests."""
     defaults = {
@@ -66,10 +67,15 @@ class TestCommandRendering:
             Path("/jobs/123"),
         )
         assert cmd == [
-            "python", "-m", "mytool",
-            "--input", "/data/input.fasta",
-            "--output", "/jobs/123/result.csv",
-            "--threads", "4",
+            "python",
+            "-m",
+            "mytool",
+            "--input",
+            "/data/input.fasta",
+            "--output",
+            "/jobs/123/result.csv",
+            "--threads",
+            "4",
         ]
 
     def test_unresolved_variable_raises(self) -> None:
@@ -173,9 +179,7 @@ class TestToolService:
         db = _get_db_session()
         try:
             tool = _make_tool(db, "svc-versioned-tool")
-            version = tool_service.create_tool_version(
-                db, tool.id, {"version_label": "1.0.0"}
-            )
+            version = tool_service.create_tool_version(db, tool.id, {"version_label": "1.0.0"})
             assert version.version_label == "1.0.0"
             assert version.tool_id == tool.id
         finally:
@@ -190,9 +194,7 @@ class TestJobService:
         db = _get_db_session()
         try:
             _make_tool(db, "js-submit-tool")
-            job = job_service.submit_job(
-                db, "js-submit-tool", input_json={"x": 1}
-            )
+            job = job_service.submit_job(db, "js-submit-tool", input_json={"x": 1})
             assert job.status == "pending"
             assert len(job.public_id) == 8
             assert job.tool_id is not None
@@ -250,9 +252,7 @@ class TestJobService:
         db = _get_db_session()
         try:
             _make_tool(db, "js-retry-tool")
-            job = job_service.submit_job(
-                db, "js-retry-tool", input_json={"seq": "ACGT"}
-            )
+            job = job_service.submit_job(db, "js-retry-tool", input_json={"seq": "ACGT"})
             job_service.cancel_job(db, job.public_id)
             new_job = job_service.retry_job(db, job.public_id)
             assert new_job.id != job.id
@@ -336,8 +336,7 @@ class TestJobService:
             job_service.transition_status(db, job.id, "queued")
             job_service.transition_status(db, job.id, "running")
             job = job_service.transition_status(
-                db, job.id, "failed",
-                exit_code=1, failure_reason="segfault"
+                db, job.id, "failed", exit_code=1, failure_reason="segfault"
             )
             assert job.status == "failed"
             assert job.exit_code == 1
@@ -540,28 +539,37 @@ class TestJobRoutesIntegration:
     """Verify the updated routes work end-to-end with services."""
 
     def test_submit_via_service(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "exec-route-tool",
-            "name": "Exec Route Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
-        r = client.post("/jobs", json={
-            "tool_slug": "exec-route-tool",
-            "input_json": {"param": "value"},
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "exec-route-tool",
+                "name": "Exec Route Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
+        r = client.post(
+            "/jobs",
+            json={
+                "tool_slug": "exec-route-tool",
+                "input_json": {"param": "value"},
+            },
+        )
         assert r.status_code == 201
         job = r.json()
         assert job["status"] == "pending"
         assert len(job["public_id"]) == 8
 
     def test_cancel_via_service(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "exec-cancel-route-tool",
-            "name": "Exec Cancel Route",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "exec-cancel-route-tool",
+                "name": "Exec Cancel Route",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "exec-cancel-route-tool"})
         pid = r.json()["public_id"]
 
@@ -573,12 +581,15 @@ class TestJobRoutesIntegration:
         assert r3.json()["status"] == "cancelled"
 
     def test_retry_via_service(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "exec-retry-route-tool",
-            "name": "Exec Retry Route",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "exec-retry-route-tool",
+                "name": "Exec Retry Route",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "exec-retry-route-tool"})
         pid = r.json()["public_id"]
 
@@ -592,12 +603,15 @@ class TestJobRoutesIntegration:
         assert new_job["status"] == "pending"
 
     def test_logs_with_filters(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "exec-log-route-tool",
-            "name": "Log Route",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "exec-log-route-tool",
+                "name": "Log Route",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "exec-log-route-tool"})
         pid = r.json()["public_id"]
 
@@ -614,12 +628,15 @@ class TestToolRoutesIntegration:
     """Verify the updated tool routes work end-to-end with services."""
 
     def test_update_tool_route(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "exec-update-route-tool",
-            "name": "Before Update",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "exec-update-route-tool",
+                "name": "Before Update",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.patch("/tools/exec-update-route-tool", json={"name": "After Update"})
         assert r.status_code == 200
         assert r.json()["name"] == "After Update"

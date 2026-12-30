@@ -297,9 +297,7 @@ class TestJobRepository:
             repo = JobRepository(db)
             job = repo.create(public_id="eeff5566", tool_id=tool.id)
             db.commit()
-            repo.create_event(
-                job_id=job.id, level="info", event_type="test", message="hello"
-            )
+            repo.create_event(job_id=job.id, level="info", event_type="test", message="hello")
             db.commit()
             events = repo.list_events(job.id)
             assert len(events) == 1
@@ -316,9 +314,7 @@ class TestJobRepository:
             db.commit()
             idx = repo.next_log_chunk_index(job.id, "stdout")
             assert idx == 0
-            repo.create_log(
-                job_id=job.id, stream_type="stdout", chunk_index=idx, content="line1"
-            )
+            repo.create_log(job_id=job.id, stream_type="stdout", chunk_index=idx, content="line1")
             db.commit()
             logs = repo.list_logs(job.id)
             assert len(logs) == 1

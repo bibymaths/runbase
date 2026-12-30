@@ -108,13 +108,9 @@ class PythonPypiRunner(BaseRunner):
         """
         problems: list[str] = []
         if not tool.package_name and not tool.entrypoint:
-            problems.append(
-                "package_name or entrypoint is required for python/pypi tools"
-            )
+            problems.append("package_name or entrypoint is required for python/pypi tools")
         if not tool.default_command_template and not tool.entrypoint:
-            problems.append(
-                "either default_command_template or entrypoint must be set"
-            )
+            problems.append("either default_command_template or entrypoint must be set")
         return problems
 
     @staticmethod

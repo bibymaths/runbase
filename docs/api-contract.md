@@ -393,7 +393,8 @@ Current application settings.
 
 ### `GET /preferences`
 
-Get current user's UI preferences.
+Get current user's UI preferences. With nothing saved, the defaults
+(`system`, `turquoise`, particles on) with `"id": null`.
 
 **Response `200`**
 
@@ -407,7 +408,7 @@ Get current user's UI preferences.
 
 ### `PUT /preferences`
 
-Update user preferences.
+Update user preferences. Fields left out, or `null`, keep their value.
 
 **Request body**
 

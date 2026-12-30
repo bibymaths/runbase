@@ -14,15 +14,9 @@ from app.workers import run_batch, run_worker  # noqa: E402
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="AlgoCell worker")
-    parser.add_argument(
-        "--batch", action="store_true", help="Run in batch mode"
-    )
-    parser.add_argument(
-        "--batch-size", type=int, default=None, help="Batch size"
-    )
-    parser.add_argument(
-        "--workers", type=int, default=4, help="Max concurrent workers"
-    )
+    parser.add_argument("--batch", action="store_true", help="Run in batch mode")
+    parser.add_argument("--batch-size", type=int, default=None, help="Batch size")
+    parser.add_argument("--workers", type=int, default=4, help="Max concurrent workers")
     parser.add_argument(
         "--poll-interval",
         type=float,
@@ -34,6 +28,4 @@ if __name__ == "__main__":
     if args.batch:
         run_batch(batch_size=args.batch_size, max_workers=args.workers)
     else:
-        run_worker(
-            poll_interval=args.poll_interval, max_workers=args.workers
-        )
+        run_worker(poll_interval=args.poll_interval, max_workers=args.workers)

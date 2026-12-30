@@ -34,8 +34,8 @@ def _generate_public_id() -> str:
     return uuid4().hex[:8]
 
 
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
 def submit_job(
@@ -96,7 +96,7 @@ def cancel_job(db: Session, public_id: str, reason: str | None = None) -> Job:
         raise ConflictError(f"Cannot cancel job in '{job.status}' state.")
 
     job.status = "cancelled"
-    job.cancelled_at = _now_iso()
+    job.cancelled_at = _now()
 
     event = JobEvent(
         job_id=job.id,
@@ -228,16 +228,14 @@ def transition_status(
 
     allowed = _VALID_TRANSITIONS.get(job.status, set())
     if new_status not in allowed:
-        raise DomainValidationError(
-            f"Invalid transition: '{job.status}' -> '{new_status}'."
-        )
+        raise DomainValidationError(f"Invalid transition: '{job.status}' -> '{new_status}'.")
 
     job.status = new_status
 
     # Set the timestamp for the new status
     ts_field = _TIMESTAMP_FIELDS.get(new_status)
     if ts_field:
-        setattr(job, ts_field, _now_iso())
+        setattr(job, ts_field, _now())
 
     # Optional metadata
     if exit_code is not None:

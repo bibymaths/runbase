@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,20 +18,36 @@ class ToolRead(BaseModel):
     name: str = Field(..., description="Human-readable display name.")
     description: str | None = Field(None, description="Optional long description.")
     runtime_type: str = Field(..., description="Execution runtime: 'python' or 'cpp'.")
-    install_mode: str = Field(..., description="How the tool is installed: 'pypi', 'submodule', 'binary'.")
-    source_reference: str | None = Field(None, description="Git URL or package spec used for installation.")
+    install_mode: str = Field(
+        ..., description="How the tool is installed: 'pypi', 'submodule', 'binary'."
+    )
+    source_reference: str | None = Field(
+        None, description="Git URL or package spec used for installation."
+    )
     package_name: str | None = Field(None, description="PyPI package name or binary package name.")
     executable_path: str | None = Field(None, description="Absolute path to the compiled binary.")
-    entrypoint: str | None = Field(None, description="Python dotted module path (e.g. 'mymod.cli:main').")
-    version: str | None = Field(None, description="Semver string for the currently installed version.")
+    entrypoint: str | None = Field(
+        None, description="Python dotted module path (e.g. 'mymod.cli:main')."
+    )
+    version: str | None = Field(
+        None, description="Semver string for the currently installed version."
+    )
     default_command_template: str | None = Field(None, description="Jinja2 CLI template string.")
-    input_schema_json: dict[str, Any] | None = Field(None, description="JSON Schema for accepted inputs.")
-    output_schema_json: dict[str, Any] | None = Field(None, description="JSON Schema for produced outputs.")
-    artifact_rules_json: dict[str, Any] | None = Field(None, description="Glob rules for artifact collection.")
-    resource_defaults_json: dict[str, Any] | None = Field(None, description="Default CPU/memory resource hints.")
+    input_schema_json: dict[str, Any] | None = Field(
+        None, description="JSON Schema for accepted inputs."
+    )
+    output_schema_json: dict[str, Any] | None = Field(
+        None, description="JSON Schema for produced outputs."
+    )
+    artifact_rules_json: dict[str, Any] | None = Field(
+        None, description="Glob rules for artifact collection."
+    )
+    resource_defaults_json: dict[str, Any] | None = Field(
+        None, description="Default CPU/memory resource hints."
+    )
     is_active: bool = Field(True, description="Whether new jobs can be submitted for this tool.")
-    created_at: str | None = None
-    updated_at: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class ToolSummary(BaseModel):
@@ -115,10 +132,16 @@ class ToolVersionCreate(BaseModel):
         }
     )
 
-    version_label: str = Field(..., min_length=1, max_length=50, description="Semver or named label.")
-    install_manifest_json: dict[str, Any] | None = Field(None, description="Install steps or checksums.")
+    version_label: str = Field(
+        ..., min_length=1, max_length=50, description="Semver or named label."
+    )
+    install_manifest_json: dict[str, Any] | None = Field(
+        None, description="Install steps or checksums."
+    )
     command_template: str | None = Field(None, description="Version-specific CLI template.")
-    compatibility_notes: str | None = Field(None, description="Free-text compatibility information.")
+    compatibility_notes: str | None = Field(
+        None, description="Free-text compatibility information."
+    )
 
 
 class ToolVersionRead(BaseModel):
@@ -130,7 +153,7 @@ class ToolVersionRead(BaseModel):
     install_manifest_json: dict[str, Any] | None = None
     command_template: str | None = None
     compatibility_notes: str | None = None
-    created_at: str | None = None
+    created_at: datetime | None = None
 
 
 # Literal type used only in delete response

@@ -9,23 +9,27 @@ from __future__ import annotations
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
-
-from app.core.config import settings
+from sqlalchemy import pool
 
 # Import all models so metadata is fully populated before autogenerate.
 import app.models  # noqa: F401
+from app.core.config import settings
+from app.db.session import create_engine_for
 from app.models.base import Base
 
 # Alembic Config object — provides access to the .ini values.
 config = context.config
 
-# Override the sqlalchemy.url from the ini with the runtime setting.
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# The URL comes from the settings (DATABASE_URL), unless the caller set one
+# on the config (the tests do: Config.set_main_option("sqlalchemy.url", ...)).
+if not config.get_main_option("sqlalchemy.url"):
+    config.set_main_option("sqlalchemy.url", settings.database_url)
 
 # Set up Python logging from the config file.
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+# Set up logging from the ini, except when called from code (the tests), which
+# keeps the caller's logging.
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 
@@ -46,9 +50,9 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode — connect to the database."""
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    # The app's connection set-up: SQLite gets its folder, foreign keys and WAL.
+    connectable = create_engine_for(
+        config.get_main_option("sqlalchemy.url"),
         poolclass=pool.NullPool,
     )
 

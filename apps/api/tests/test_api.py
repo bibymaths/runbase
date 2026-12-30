@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
 
 
@@ -81,27 +80,36 @@ class TestTools:
 
     def test_create_tool_with_dot_slug(self, client: TestClient) -> None:
         """Slugs with dots (e.g. version-suffixed tools like blastn-2.14) must be accepted."""
-        r = client.post("/tools", json={
-            "slug": "blastn-2.14",
-            "name": "BLAST+ Nucleotide",
-            "runtime_type": "cpp",
-            "install_mode": "binary",
-        })
+        r = client.post(
+            "/tools",
+            json={
+                "slug": "blastn-2.14",
+                "name": "BLAST+ Nucleotide",
+                "runtime_type": "cpp",
+                "install_mode": "binary",
+            },
+        )
         assert r.status_code == 201
         assert r.json()["slug"] == "blastn-2.14"
 
     def test_create_tool_version(self, client: TestClient) -> None:
         # Ensure tool exists
-        client.post("/tools", json={
-            "slug": "versioned-tool",
-            "name": "Versioned Tool",
-            "runtime_type": "cpp",
-            "install_mode": "binary",
-        })
-        r = client.post("/tools/versioned-tool/versions", json={
-            "version_label": "1.2.3",
-            "compatibility_notes": "Initial release",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "versioned-tool",
+                "name": "Versioned Tool",
+                "runtime_type": "cpp",
+                "install_mode": "binary",
+            },
+        )
+        r = client.post(
+            "/tools/versioned-tool/versions",
+            json={
+                "version_label": "1.2.3",
+                "compatibility_notes": "Initial release",
+            },
+        )
         assert r.status_code == 201
         data = r.json()
         assert data["version_label"] == "1.2.3"
@@ -116,12 +124,15 @@ class TestTools:
         assert r.status_code == 404
 
     def test_delete_tool(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "deletable-tool",
-            "name": "Deletable",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "deletable-tool",
+                "name": "Deletable",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.delete("/tools/deletable-tool")
         assert r.status_code == 200
         assert r.json()["ok"] is True
@@ -142,12 +153,15 @@ class TestTools:
 
     def test_list_tools_active_only_filter(self, client: TestClient) -> None:
         """active_only=true must exclude inactive tools."""
-        client.post("/tools", json={
-            "slug": "active-filter-tool",
-            "name": "Active Filter Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "active-filter-tool",
+                "name": "Active Filter Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         client.delete("/tools/active-filter-tool")
 
         r_active = client.get("/tools?active_only=true")
@@ -166,16 +180,22 @@ class TestJobs:
 
     def test_submit_job(self, client: TestClient) -> None:
         # Ensure tool exists
-        client.post("/tools", json={
-            "slug": "job-tool",
-            "name": "Job Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
-        r = client.post("/jobs", json={
-            "tool_slug": "job-tool",
-            "input_json": {"sequences": ["ACGT"]},
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "job-tool",
+                "name": "Job Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
+        r = client.post(
+            "/jobs",
+            json={
+                "tool_slug": "job-tool",
+                "input_json": {"sequences": ["ACGT"]},
+            },
+        )
         assert r.status_code == 201
         job = r.json()
         assert job["status"] == "pending"
@@ -190,12 +210,15 @@ class TestJobs:
         assert r.status_code == 404
 
     def test_cancel_job(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "cancel-tool",
-            "name": "Cancel Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "cancel-tool",
+                "name": "Cancel Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "cancel-tool"})
         pid = r.json()["public_id"]
 
@@ -207,40 +230,52 @@ class TestJobs:
         assert r3.status_code == 409
 
     def test_job_inputs(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "inp-tool",
-            "name": "Inp Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
-        r = client.post("/jobs", json={
-            "tool_slug": "inp-tool",
-            "input_json": {"x": 1},
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "inp-tool",
+                "name": "Inp Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
+        r = client.post(
+            "/jobs",
+            json={
+                "tool_slug": "inp-tool",
+                "input_json": {"x": 1},
+            },
+        )
         pid = r.json()["public_id"]
         r2 = client.get(f"/jobs/{pid}/inputs")
         assert r2.status_code == 200
         assert len(r2.json()) == 1
 
     def test_job_results_empty(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "res-tool",
-            "name": "Res Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "res-tool",
+                "name": "Res Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "res-tool"})
         pid = r.json()["public_id"]
         r2 = client.get(f"/jobs/{pid}/results")
         assert r2.status_code == 200
 
     def test_job_artifacts_empty(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "art-tool",
-            "name": "Art Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "art-tool",
+                "name": "Art Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "art-tool"})
         pid = r.json()["public_id"]
         r2 = client.get(f"/jobs/{pid}/artifacts")
@@ -248,24 +283,30 @@ class TestJobs:
         assert r2.json() == []
 
     def test_job_logs_empty(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "log-tool",
-            "name": "Log Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "log-tool",
+                "name": "Log Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "log-tool"})
         pid = r.json()["public_id"]
         r2 = client.get(f"/jobs/{pid}/logs")
         assert r2.status_code == 200
 
     def test_job_events(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "evt-tool",
-            "name": "Evt Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "evt-tool",
+                "name": "Evt Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "evt-tool"})
         pid = r.json()["public_id"]
         r2 = client.get(f"/jobs/{pid}/events")
@@ -297,12 +338,15 @@ class TestJobs:
 
     def test_job_logs_stream_endpoint_exists(self, client: TestClient) -> None:
         """Verify the SSE stream endpoint is reachable (immediate termination for terminal jobs)."""
-        client.post("/tools", json={
-            "slug": "stream-tool",
-            "name": "Stream Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "stream-tool",
+                "name": "Stream Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "stream-tool"})
         pid = r.json()["public_id"]
         # Cancel so the stream terminates quickly
@@ -316,12 +360,15 @@ class TestJobs:
         assert r.status_code == 404
 
     def test_retry_job(self, client: TestClient) -> None:
-        client.post("/tools", json={
-            "slug": "retry-tool",
-            "name": "Retry Tool",
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": "retry-tool",
+                "name": "Retry Tool",
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": "retry-tool"})
         pid = r.json()["public_id"]
         client.post(f"/jobs/{pid}/cancel")
@@ -332,12 +379,15 @@ class TestJobs:
 
 class TestArtifacts:
     def _create_job(self, client: TestClient, slug: str) -> str:
-        client.post("/tools", json={
-            "slug": slug,
-            "name": slug,
-            "runtime_type": "python",
-            "install_mode": "pypi",
-        })
+        client.post(
+            "/tools",
+            json={
+                "slug": slug,
+                "name": slug,
+                "runtime_type": "python",
+                "install_mode": "pypi",
+            },
+        )
         r = client.post("/jobs", json={"tool_slug": slug})
         return r.json()["public_id"]
 
@@ -415,8 +465,28 @@ class TestAdmin:
 
 class TestPreferences:
     def test_get_preferences_empty(self, client: TestClient) -> None:
+        client.delete("/preferences")
         r = client.get("/preferences")
         assert r.status_code == 200
+        body = r.json()
+        # The schema's defaults, not None, when nothing is saved (#19).
+        assert body["theme"] == "system"
+        assert body["accent_color"] == "turquoise"
+        assert body["particles_enabled"] is True
+        assert body["id"] is None
+
+    def test_defaults_come_back_after_reset(self, client: TestClient) -> None:
+        client.put("/preferences", json={"accent_color": "violet"})
+        assert client.get("/preferences").json()["accent_color"] == "violet"
+        client.delete("/preferences")
+        assert client.get("/preferences").json()["accent_color"] == "turquoise"
+
+    def test_put_null_keeps_the_saved_value(self, client: TestClient) -> None:
+        client.put("/preferences", json={"accent_color": "violet"})
+        r = client.put("/preferences", json={"accent_color": None, "theme": "dark"})
+        assert r.status_code == 200
+        assert r.json()["accent_color"] == "violet"
+        assert r.json()["theme"] == "dark"
 
     def test_put_preferences(self, client: TestClient) -> None:
         r = client.put("/preferences", json={"theme": "dark"})

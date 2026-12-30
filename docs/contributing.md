@@ -121,7 +121,7 @@ register_runner("python", "conda", MyCondaRunner)
 ```
 
 4. **Add the install mode** to `InstallMode` in `app/core/enums.py`.
-5. **Update the database** `CHECK` constraint in `packages/db/schema.sql`.
+5. **Update the database** `CHECK` constraint: change it in the model and write an Alembic migration, then regenerate `packages/db/schema.sql` (`python apps/api/scripts/dump_schema.py`).
 6. **Write tests** covering the new runner's lifecycle.
 
 See [Tool Integration](tool-integration.md) for the full runner contract.
@@ -151,6 +151,6 @@ npm run lint
 - [ ] New code has tests
 - [ ] All tests pass (`pytest` and `npm run typecheck`)
 - [ ] Linters pass (`ruff check .` and `npm run lint`)
-- [ ] Database schema changes are reflected in both `schema.sql` and SQLAlchemy models
+- [ ] Database schema changes come with an Alembic migration, and `packages/db/schema.sql` is regenerated
 - [ ] API changes are documented in `docs/api-contract.md`
 - [ ] No secrets or credentials in committed code

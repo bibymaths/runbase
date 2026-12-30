@@ -14,13 +14,16 @@ from app.core.enums import Theme
 class UserPreferenceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: UUID              # ← was str
-    user_id: UUID         # ← was str
+    # None while nothing is saved (GET returns the defaults below).
+    id: UUID | None = None
+    user_id: UUID
     theme: str = Field("system", description="UI theme: 'light', 'dark', or 'system'.")
     accent_color: str = Field("turquoise", description="Named accent colour for the UI.")
-    particles_enabled: bool = Field(True, description="Whether the background particle effect is shown.")
-    created_at: datetime | None = None   # ← was str
-    updated_at: datetime | None = None   # ← was str
+    particles_enabled: bool = Field(
+        True, description="Whether the background particle effect is shown."
+    )
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class UserPreferenceUpdate(BaseModel):
@@ -38,10 +41,10 @@ class UserPreferenceUpdate(BaseModel):
 class AppSettingRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: UUID              # ← was str
+    id: UUID  # ← was str
     key: str = Field(..., description="Dot-namespaced setting key, e.g. 'scheduler.max_workers'.")
     value_json: dict[str, Any] | None = Field(None, description="JSON value for this setting.")
-    updated_at: datetime | None = None   # ← was str
+    updated_at: datetime | None = None  # ← was str
 
 
 class AppSettingUpsert(BaseModel):

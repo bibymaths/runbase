@@ -36,9 +36,9 @@ class LocalScheduler(BaseScheduler):
         self._active_futures: dict[str, Future] = {}  # job_id -> Future
         self._lock = threading.Lock()
 
-        from sqlalchemy import create_engine
+        from app.db.session import create_engine_for
 
-        self._engine = create_engine(db_url, pool_pre_ping=True)
+        self._engine = create_engine_for(db_url)
         self._session_factory = sessionmaker(bind=self._engine)
 
     def enqueue(self, job_id: str) -> None:
@@ -63,9 +63,7 @@ class LocalScheduler(BaseScheduler):
         db: Session = self._session_factory()
         try:
             with self._lock:
-                active_count = sum(
-                    1 for f in self._active_futures.values() if not f.done()
-                )
+                active_count = sum(1 for f in self._active_futures.values() if not f.done())
 
             available_slots = self._max_workers - active_count
             if available_slots <= 0:
@@ -153,9 +151,7 @@ class LocalScheduler(BaseScheduler):
                     db.commit()
                     self.enqueue(new_job.id)
                 except Exception:
-                    logger.exception(
-                        "Failed to auto-retry job %s.", job.public_id
-                    )
+                    logger.exception("Failed to auto-retry job %s.", job.public_id)
         except Exception:
             logger.exception("Error during auto-retry scan.")
         finally:
