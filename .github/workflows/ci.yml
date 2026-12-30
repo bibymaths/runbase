@@ -71,7 +71,7 @@ jobs:
         if: matrix.db == 'postgres'
         run: PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE migtest"
       - run: uv sync --frozen --extra dev --extra postgres --python ${{ matrix.python }}
-      - run: uv run pytest -q
+      - run: uv run pytest -q -rs
 
   api-storage-s3:
     # The storage contract over real HTTP against an S3 endpoint: moto's S3
